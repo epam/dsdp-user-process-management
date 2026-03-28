@@ -1,0 +1,60 @@
+server:
+  port: 8085
+
+dso:
+  url: http://localhost:8081
+
+form-submission-validation:
+  url: http://localhost:8084
+
+bpms:
+  url: http://localhost:8080
+
+digital-signature-service:
+  url: http://localhost:8082
+
+storage:
+  application-context:
+    type: external
+  externalContext:
+    service:
+      base-url: http://application-external-context:8079/v1alpha/applications
+
+platform.security.csrf.enabled: false
+s3:
+  config:
+    client:
+      protocol: http
+    options:
+      pathStyleAccess: true
+
+# Management configuration
+management:
+  otlp:
+    otel:
+      enabled: true
+    tracing:
+      endpoint: http://jaeger-collector.opentelemetry-operator:4318/v1/traces
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+# Stub for current kubernetes namespace name
+kubernetes:
+  namespace:
+    current: registry
+
+data-platform:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/process_history
+    username: postgres
+    password: postgres
+
+audit:
+  kafka:
+    bootstrap: localhost:9092
+    topic: audit-events
+    schema-registry-url: http://localhost:8081
+    ssl:
+      enabled: false

@@ -1,0 +1,17 @@
+apiVersion: security.istio.io/v1beta1
+kind: RequestAuthentication
+metadata:
+  name: {{ include "user-process-management.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "user-process-management.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "user-process-management.selectorLabels" . | nindent 6 }}
+  jwtRules:
+    - forwardOriginalToken: true
+      fromHeaders:
+        - name: X-Access-Token
+      issuer: {{ include "issuer.mygov-biz" . }}
+      jwksUri: {{ include "jwksUri.mygov-biz" . }}

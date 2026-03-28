@@ -1,0 +1,44 @@
+[
+  {
+    "processInstanceId": "citizenActiveProcess",
+    "superProcessInstanceId": null,
+    "processDefinitionId": "processDefinition",
+    "processDefinitionKey": null,
+    "processDefinitionName": null,
+    "businessKey": null,
+    "startTime": "2022-01-11T12:35:00.000Z",
+    "startUserId": "testuser",
+    "status": {
+      "code": "ACTIVE",
+      "title": "process-instance.status.title.citizen-in-progress"
+    }
+  },
+  {
+    "processInstanceId": "citizenPendingProcess",
+    "superProcessInstanceId": null,
+    "processDefinitionId": "processDefinition",
+    "processDefinitionKey": null,
+    "processDefinitionName": null,
+    "businessKey": null,
+    "startTime": "2022-01-11T12:36:00.000Z",
+    "startUserId": "testuser",
+    "status": {
+      "code": "PENDING",
+      "title": "process-instance.status.title.citizen-pending"
+    }
+  },
+  {
+    "processInstanceId": "citizenSuspendedProcess",
+    "superProcessInstanceId": null,
+    "processDefinitionId": "processDefinition",
+    "processDefinitionKey": null,
+    "processDefinitionName": null,
+    "businessKey": null,
+    "startTime": "2022-01-11T12:37:00.000Z",
+    "startUserId": "testuser",
+    "status": {
+      "code": "SUSPENDED",
+      "title": "process-instance.status.title.citizen-suspended"
+    }
+  }
+]

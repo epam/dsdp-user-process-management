@@ -1,0 +1,58 @@
+global:
+  deploymentMode: "development"
+
+image:
+  repository: user-process-management
+  tag: latest
+
+config:
+  bpms:
+    url: "http://bpms:8080"
+  form-submission-validation:
+    url: "http://form-submission-validation-service:8080"
+
+  platform:
+    security:
+      csrf:
+        enabled: false
+  audit:
+    kafka:
+      schemaRegistryUrl: http://kafka-schema-registry.kafka:8081
+
+configMaps:
+  bpGrouping:
+    name: bp-grouping
+
+container:
+  extraEnvVars: |
+    - name: JAVA_OPTS
+      value: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5006"
+
+postgres:
+  databaseOverwrite: "process_history"
+  appSecretName: "postgresql-app-secrets"
+  host: "process-history-db"
+  port: "5432"
+
+kafka:
+  bootstrapServers: my-cluster-kafka-bootstrap.kafka:9092
+  clusterName: my-cluster
+  ssl:
+    enabled: false
+  secretName: kafka-secret-stub # Created after bpms installing
+
+keycloak:
+  certificatesEndpoint: /protocol/openid-connect/certs
+  url: "http://keycloak.user-management:8080"
+  externalTaskUser:
+    clientId: external-task-user
+    secretName: keycloak-client-external-task-user-realm-admin-secret
+
+istio:
+  sidecar:
+    enabled: false
+
+storage:
+  externalContext:
+    service:
+      baseUrl: http://application-external-context:8080/v1alpha/applications

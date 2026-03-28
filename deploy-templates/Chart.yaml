@@ -1,0 +1,11 @@
+apiVersion: v2
+description: Chart for deployng user-process-management
+maintainers:
+- name: OSD-DDM
+name: user-process-management
+version: 1.9.10
+appVersion: 1.9.10
+sources:
+  - https://github.com
+home: EPAM
+type: application

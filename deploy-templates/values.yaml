@@ -1,0 +1,197 @@
+dnsWildcard: "svc.cluster.local"
+clusterName: ""
+
+global:
+  deploymentMode: "development"
+  deploymentStrategy: RollingUpdate
+  supportedLanguages:
+    - en
+  imageRegistry:
+  imagePullSecrets: []
+
+language: uk
+
+image:
+  pullPolicy: IfNotPresent
+  pullSecrets:
+    - regcred
+  repository: user-process-management
+  tag: latest
+
+replicas: ""  # if empty, default value 1 will be used
+
+config:
+  bpms:
+    url: "http://bpms:8080"
+  dso:
+    url: "https://digital-signature-ops:8080"
+  form-submission-validation:
+    url: "http://form-submission-validation:8080"
+  digital-signature-service:
+    url: "http://digital-signature-service-az:8080"
+  server:
+    max-http-request-header-size: 16KB
+
+  platform:
+    security:
+      csrf:
+        enabled: false
+  audit:
+    kafka:
+      schemaRegistryUrl: ""
+  tracing:
+    samplingProbability: 0.1
+
+configMaps:
+  bpGrouping:
+    name: bp-grouping
+
+container:
+  extraEnvVars: ""
+  extraVolumes: ""
+  extraVolumeMounts: ""
+
+  port: 8080
+  appConfigMountPath: "/app/config"
+  livenessProbe: |
+    httpGet:
+      path: /actuator/health/liveness
+      port: {{ .Values.container.port }}
+      httpHeaders:
+        - name: traceparent
+          value: 00-0af7651916cd43dd8448eb211c80319c-b9c7c989f97918e1-00
+    failureThreshold: 10
+    initialDelaySeconds: 70
+    periodSeconds: 10
+    successThreshold: 1
+    timeoutSeconds: 5
+  readinessProbe: |
+    httpGet:
+      path: /actuator/health/readiness
+      port: {{ .Values.container.port }}
+      httpHeaders:
+        - name: traceparent
+          value: 00-0af7651916cd43dd8448eb211c80319c-b9c7c989f97918e1-00
+    failureThreshold: 30
+    initialDelaySeconds: 20
+    periodSeconds: 10
+    successThreshold: 1
+    timeoutSeconds: 1
+  resources: {}
+#    limits: {}
+#    requests: {}
+
+dbchecker:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+    repository: busybox
+    tag: 1.32
+  securityContext:
+    allowPrivilegeEscalation: false
+    runAsGroup: 1000
+    runAsNonRoot: true
+    runAsUser: 1000
+
+kafkachecker:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+    repository: busybox
+    tag: 1.32
+  securityContext:
+    allowPrivilegeEscalation: false
+    runAsGroup: 1000
+    runAsNonRoot: true
+    runAsUser: 1000
+
+auditchecker:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+    repository: busybox
+    tag: 1.32
+  securityContext:
+    allowPrivilegeEscalation: false
+    runAsGroup: 1000
+    runAsNonRoot: true
+    runAsUser: 1000
+
+postgres:
+  database: "process_history"
+  databaseOverwrite: ""  # If name not <.Values.clusterName>-< .Release.Namespace >-< .Values.postgres.database >
+  integrationSecretName: "postgresql-connection-details"
+  appSecretName: "postgresql-app-secrets"
+  # optianoal parameters if secret does not include connection parameters
+  host: ""
+  port: ""
+
+kafka:
+  bootstrapServers: ""  # kafka-cluster-kafka-bootstrap:9093
+  secretName: ""  #  [REQUIRED] Secret for kafka integration
+  schemaRegistrySecretName: ""  # [REQUIRED] Secret for kafka schema registry integration
+  ssl:
+    enabled: true
+  clusterName: kafka-cluster
+  numPartitions: 15
+  sslCertType: PEM
+
+keycloak:
+  certificatesEndpoint: /protocol/openid-connect/certs
+  url: ""  #  Actual URL to Keycloak https://mock.keycloak.com/auth
+  realms:
+    admin: admin
+    mygov-biz: mygov-biz-portal
+  externalTaskUser:
+    clientId: external-task-user
+    secretName: keycloak-client-external-task-user-realm-admin-secret
+
+otelExporter:
+  endpoint: "http://jaeger-collector.opentelemetry-operator:4318/v1/traces"
+
+extraTrafficExcludeOutboundPorts: "6379,9093,9092,5432,6380,26379,26380"
+
+hpa:
+  enabled: false
+  maxReplicas: 3
+  minReplicas: 1
+
+istio:
+  sidecar:
+    enabled: true
+    requestsLimitsEnabled: true
+    resources:
+      limits: {}
+      requests: {}
+
+monitoring:
+  namespace: monitoring
+
+prometheus:
+  endpoints:
+    - port: "{{ .Values.service.port }}"
+      scrapePath: "/actuator/prometheus-text"
+
+storage:
+  applicationContext:
+    type: external
+  externalContext:
+    service:
+      baseUrl: http://application-external-context:8080/v1alpha/applications
+
+service:
+  port: 8080
+  type: ClusterIP
+
+serviceAccount:
+  create: true
+
+serviceMonitor:
+  enabled: false
+  interval: 15s
+  scrapePath: /actuator/prometheus
+  kiali:
+    enabled: false
+    interval: 15s
+    scrapePath: /stats/prometheus
+    port: 15090

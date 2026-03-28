@@ -1,0 +1,121 @@
+bpms:
+  url: http://localhost:8090
+
+dso:
+  url: http://localhost:8094
+
+digital-signature-service:
+  url: http://localhost:8095
+
+platform:
+  security:
+    whitelist:
+      - /v3/api-docs.yaml
+
+storage:
+  application-context:
+    type: external
+  externalContext:
+    service:
+      base-url: http://localhost:8082/v1alpha/applications
+  backend:
+    ceph:
+      http-endpoint: http://localhost:8100
+      access-key: access-key
+      secret-key: secret-key
+      bucket: bucket
+
+form-submission-validation:
+  url: http://localhost:8083
+
+token:
+  name: x-access-token
+  value-with-role-officer: "eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJGWU1uVjA0bFdCTjhYc2k\
+  5SkZqRDlLWmFlTXBSZm51X054N1E5bEpPa2ZjIn0.eyJqdGkiOiJlN2JmNDZkOS04MTU3LTQ0YTctOTA2NS1lZDg3OTJmOGVj\
+  ZWEiLCJleHAiOjE2MTgzMTY3MjUsIm5iZiI6MCwiaWF0IjoxNjE4MzE2NDI1LCJpc3MiOiJodHRwczovL3BsYXRmb3JtLWtle\
+  WNsb2FrLmFwcHMuY2ljZDIubWR0dS1kZG0ucHJvamVjdHMuZXBhbS5jb20vYXV0aC9yZWFsbXMvbWR0dS1kZG0tZWRwLWNpY2\
+  QtbG93Y29kZS1kZXYtZGV2LW9mZmljZXItcG9ydGFsIiwiYXVkIjoiYWNjb3VudCIsInN1YiI6IjcwMDRlYmRlLTY4Y2YtNGU\
+  yNS1iYjc2LWIxNjQyYTM4MTRlNSIsInR5cCI6IkJlYXJlciIsImF6cCI6Im9mZmljZXItcG9ydGFsIiwiYXV0aF90aW1lIjow\
+  LCJzZXNzaW9uX3N0YXRlIjoiZGZlNjU1YjAtNzA1MS00NDYzLTg0ZDQtOTY1OGQ5MjA3ZWEzIiwiYWNyIjoiMSIsImFsbG93Z\
+  WQtb3JpZ2lucyI6WyJodHRwczovL29mZmljZXItcG9ydGFsLWxvd2NvZGUtZGV2LWRldi5hcHBzLmNpY2QyLm1kdHUtZGRtLn\
+  Byb2plY3RzLmVwYW0uY29tIl0sInJlYWxtX2FjY2VzcyI6eyJyb2xlcyI6WyJvZmZpY2VyIiwib2ZmbGluZV9hY2Nlc3MiLCJ\
+  kZXZlbG9wZXIiLCJ1bWFfYXV0aG9yaXphdGlvbiJdfSwicmVzb3VyY2VfYWNjZXNzIjp7Im9mZmljZXItcG9ydGFsIjp7InJv\
+  bGVzIjpbIm9mZmljZXIiXX0sImFjY291bnQiOnsicm9sZXMiOlsibWFuYWdlLWFjY291bnQiLCJtYW5hZ2UtYWNjb3VudC1sa\
+  W5rcyIsInZpZXctcHJvZmlsZSJdfX0sInNjb3BlIjoiZW1haWwgcHJvZmlsZSIsInJlYWxtUm9sZXMiOlsib2ZmaWNlciIsIm\
+  9mZmxpbmVfYWNjZXNzIiwiZGV2ZWxvcGVyIiwidW1hX2F1dGhvcml6YXRpb24iXSwiZW1haWxfdmVyaWZpZWQiOmZhbHNlLCJ\
+  yb2xlcyI6WyJvZmZpY2VyIl0sIm5hbWUiOiJ0ZXN0dXNlciB0ZXN0dXNlciIsInByZWZlcnJlZF91c2VybmFtZSI6InRlc3R1\
+  c2VyIiwiZ2l2ZW5fbmFtZSI6InRlc3R1c2VyIiwiZmFtaWx5X25hbWUiOiJ0ZXN0dXNlciIsImVtYWlsIjoidGVzdHVzZXJAd\
+  GVzdHVzZXIuY29tIn0.Ss8p2ehfIGPq7K6YS5mwpE_-OlAIgVyGb4dnch_9uaAMazA51ONIsfbFvb7ZPRHrA9z3NJ3FS_u7O0\
+  JPCO7jclYQQJux6G7O4SCHf5EMZzO8BPxI0q6mWWwDH-jJAV5guMd3e8hiUZZ_NwcaEZywjDbD5q3r082cERSHnpoSVOAqfZE\
+  LRjfeu6UsQZvzqhi5eMSCrxm7z88r5OEqAf__gxBPytvvlKK7-WiN555mZie80aJwrr7uA"
+  value-with-role-citizen: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IkZZTW5WMDRsV0JOOFhzaTlKRmp\
+  EOUtaYWVNcFJmbnVfTng3UTlsSk9rZmMifQ.eyJqdGkiOiJlN2JmNDZkOS04MTU3LTQ0YTctOTA2NS1lZDg3OTJmOGVjZWEiL\
+  CJleHAiOjE2MTgzMTY3MjUsIm5iZiI6MCwiaWF0IjoxNjE4MzE2NDI1LCJpc3MiOiJodHRwczovL3BsYXRmb3JtLWtleWNsb2\
+  FrLmFwcHMuY2ljZDIubWR0dS1kZG0ucHJvamVjdHMuZXBhbS5jb20vYXV0aC9yZWFsbXMvbWR0dS1kZG0tZWRwLWNpY2QtbG9\
+  3Y29kZS1kZXYtZGV2LW9mZmljZXItcG9ydGFsIiwiYXVkIjoiYWNjb3VudCIsInN1YiI6IjcwMDRlYmRlLTY4Y2YtNGUyNS1i\
+  Yjc2LWIxNjQyYTM4MTRlNSIsInR5cCI6IkJlYXJlciIsImF6cCI6Im9mZmljZXItcG9ydGFsIiwiYXV0aF90aW1lIjowLCJzZ\
+  XNzaW9uX3N0YXRlIjoiZGZlNjU1YjAtNzA1MS00NDYzLTg0ZDQtOTY1OGQ5MjA3ZWEzIiwiYWNyIjoiMSIsImFsbG93ZWQtb3\
+  JpZ2lucyI6WyJodHRwczovL29mZmljZXItcG9ydGFsLWxvd2NvZGUtZGV2LWRldi5hcHBzLmNpY2QyLm1kdHUtZGRtLnByb2p\
+  lY3RzLmVwYW0uY29tIl0sInJlYWxtX2FjY2VzcyI6eyJyb2xlcyI6WyJjaXRpemVuIiwib2ZmbGluZV9hY2Nlc3MiLCJkZXZl\
+  bG9wZXIiLCJ1bWFfYXV0aG9yaXphdGlvbiJdfSwicmVzb3VyY2VfYWNjZXNzIjp7Im9mZmljZXItcG9ydGFsIjp7InJvbGVzI\
+  jpbImNpdGl6ZW4iXX0sImFjY291bnQiOnsicm9sZXMiOlsibWFuYWdlLWFjY291bnQiLCJtYW5hZ2UtYWNjb3VudC1saW5rcy\
+  IsInZpZXctcHJvZmlsZSJdfX0sInNjb3BlIjoiZW1haWwgcHJvZmlsZSIsInJlYWxtUm9sZXMiOlsiY2l0aXplbiIsIm9mZmx\
+  pbmVfYWNjZXNzIiwiZGV2ZWxvcGVyIiwidW1hX2F1dGhvcml6YXRpb24iXSwiZW1haWxfdmVyaWZpZWQiOmZhbHNlLCJyb2xl\
+  cyI6WyJjaXRpemVuIl0sIm5hbWUiOiJ0ZXN0dXNlciB0ZXN0dXNlciIsInByZWZlcnJlZF91c2VybmFtZSI6InRlc3R1c2VyI\
+  iwiZ2l2ZW5fbmFtZSI6InRlc3R1c2VyIiwiZmFtaWx5X25hbWUiOiJ0ZXN0dXNlciIsImVtYWlsIjoidGVzdHVzZXJAdGVzdH\
+  VzZXIuY29tIn0.BmX7HJPwoY5LF1srPXTsvcnJ4LbqbJm4RyqXjsMXSN0"
+  value-without-role: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI2MWFjMDZmOC1lNDZiLTRiM2MtOTE5Ny1lODM3Yzk1ZjE\
+  4NDkiLCJyZXNvdXJjZV9hY2Nlc3MiOnsiYWNjb3VudCI6eyJyb2xlcyI6W119fSwiZW1haWxfdmVyaWZpZWQiOnRydWUsImlz\
+  cyI6Imh0dHBzOi8va2V5Y2xvYWstZWRwLXNlY3VyaXR5LmFwcHMuY2ljZC5tZHR1LWRkbS5wcm9qZWN0cy5lcGFtLmNvbS9hd\
+  XRoL3JlYWxtcy90ZXN0LXJlYWxtIiwidHlwIjoiQmVhcmVyIiwicHJlZmVycmVkX3VzZXJuYW1lIjoidGVzdHVzZXIyIiwiZ2\
+  l2ZW5fbmFtZSI6InRlc3R1c2VyMiIsImF1ZCI6ImFjY291bnQiLCJhY3IiOiIxIiwibmJmIjowLCJyZWFsbV9hY2Nlc3MiOns\
+  icm9sZXMiOltdfSwiYXpwIjoidGVzdC1jbGllbnQiLCJhdXRoX3RpbWUiOjAsInNjb3BlIjoicHJvZmlsZSBlbWFpbCIsIm5h\
+  bWUiOiJ0ZXN0dXNlcjIgdGVzdHVzZXIyIiwiZXhwIjoyNjExOTIyNjExLCJzZXNzaW9uX3N0YXRlIjoiZTc2YWUyYTUtZTg5N\
+  y00YWQzLTgwOTktOWRkZGFmM2ZmYjQ3IiwiaWF0IjoxNjExOTIyMzExLCJmYW1pbHlfbmFtZSI6InRlc3R1c2VyMiIsImp0aS\
+  I6ImU0MDQ0OTk5LThhN2EtNDExZS1iMmJkLWI0OTUwN2U1ZWM3NSIsImVtYWlsIjoidGVzdHVzZXIyQHRlc3R1c2VyMi5jb20\
+  ifQ.Fgcquw5ZgY5OJuRVKGaDOF_2D3D9p1_5WM_V_sgQbUw"
+
+bp-grouping:
+  groups:
+    - name: Test group name
+      processDefinitions:
+        - first-process-group
+        - third-process-group
+    - name: Test forbidden group
+      processDefinitions:
+        - forbidden-process-group
+  ungrouped:
+    - second-process-group
+
+kubernetes:
+  namespace:
+    current: current
+
+global:
+  language: en
+  supported-languages: en, uk
+
+spring:
+  application:
+    name: process-history
+  autoconfigure:
+    exclude: com.epam.digital.data.platform.starter.database.DatabaseAutoConfiguration
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+audit:
+  kafka:
+    bootstrap: localhost:9092
+    topic: audit-events
+    schema-registry-url: http://localhost:8081
+    ssl:
+      enabled: false
+
+management:
+  endpoint:
+    health:
+      enabled: false
+  health:
+    kafka:
+      enabled: false

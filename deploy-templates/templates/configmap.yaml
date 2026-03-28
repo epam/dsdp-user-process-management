@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "user-process-management.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "user-process-management.labels" . | nindent 4 }}
+data:
+  application.yml: |-
+    complete-step-wait-time: 3000 # DODO delete after normal status polling is implemented
+    
+    spring: 
+      main:
+        allow-bean-definition-overriding: true
+    bpms:
+      url: {{ .Values.config.bpms.url }}
+    dso:
+      url: {{ .Values.config.dso.url }}
+    form-submission-validation:
+      url: {{ (index .Values.config "form-submission-validation").url }}
+    digital-signature-service:
+      url: {{ (index .Values.config "digital-signature-service").url }}
+
+    {{- with .Values.config.server }}
+    server:
+    {{ toYaml . | indent 6 }}
+    {{- end }}
+
+    management:
+    {{- if eq .Values.global.deploymentMode "development" }}
+      endpoints:
+        web:
+          exposure:
+            include: '*'
+      tracing:
+        sampling:
+          probability: 1.0
+      {{- else }}
+      endpoints:
+        web:
+          exposure:
+            include: 'health, prometheus, prometheus-text'
+      tracing:
+        sampling:
+          probability: {{ .Values.config.tracing.samplingProbability }}
+      {{- end }}
+      otlp:
+        tracing:
+          endpoint: {{ .Values.otelExporter.endpoint }}
+
+    storage:
+      application-context: 
+        type: {{ .Values.storage.applicationContext.type }}
+      externalContext:
+        service:
+          base-url: {{ .Values.storage.externalContext.service.baseUrl }}
+    platform:
+      security:
+        csrf:
+          enabled: {{ .Values.config.platform.security.csrf.enabled }}
+    
+    keycloak:
+      url: {{ .Values.keycloak.url }}
+      system-user:
+        realm: {{ template "keycloak.externalTaskUserTargetRealm" . }}
+        client-id: {{ .Values.keycloak.externalTaskUser.clientId }}
+        client-secret: ${KEYCLOAK_SYSTEM_USER_CLIENT_SECRET}
+
+    kubernetes:
+      namespace:
+        current: ${KUBERNETES_NAMESPACE_CURRENT}
+
+    global:
+      language: {{ .Values.language }}
+      supported-languages: '{{ join "," .Values.global.supportedLanguages }}'
+
+    data-platform:
+      datasource:
+        url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}?ApplicationName={{ include "user-process-management.name" . }}${DB_URL_PROPERTIES}
+        username: ${DB_USERNAME}
+        password: ${DB_PASSWORD}
+      connection-timeout: {{ (index .Values.config "data-platform").datasource.connectionTimeout }}
+      maximum-pool-size: {{ (index .Values.config "data-platform").datasource.maxPoolSize }}
+
+    audit:
+      kafka:
+        bootstrap: {{ .Values.kafka.bootstrapServers }}
+        topic: {{ .Values.clusterName }}-{{ .Release.Namespace }}-audit-events
+        schema-registry:
+          url: {{ .Values.config.audit.kafka.schemaRegistryUrl }}
+          ssl:
+            enabled: {{ .Values.kafka.ssl.enabled }}
+            keystore-certificate: ${SCHEMA_REGISTRY_KEYSTORE_CERTIFICATE}
+            keystore-key: ${SCHEMA_REGISTRY_KEYSTORE_KEY}
+            truststore-certificate: ${SCHEMA_REGISTRY_CLUSTER_TRUSTSTORE}
+        ssl:
+          enabled: {{ .Values.kafka.ssl.enabled }}
+          keystore-certificate: ${KAFKA_USER_KEYSTORE_CERTIFICATE}
+          keystore-key: ${KAFKA_USER_KEYSTORE_KEY}
+          truststore-certificate: ${KAFKA_CLUSTER_TRUSTSTORE}

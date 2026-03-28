@@ -1,0 +1,18 @@
+[
+  {
+    "processInstanceId": "id",
+    "superProcessInstanceId": null,
+    "processDefinitionId": "procDef",
+    "processDefinitionKey": null,
+    "processDefinitionName": null,
+    "businessKey": null,
+    "startTime": "2022-01-10T11:42:00.000Z",
+    "endTime": null,
+    "startUserId": "testuser",
+    "excerptId": null,
+    "status": {
+      "code": "COMPLETED",
+      "title": "process-instance.status.title.completed"
+    }
+  }
+]

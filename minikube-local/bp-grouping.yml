@@ -1,0 +1,6 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bp-grouping
+data:
+  bp-grouping.yml: ""

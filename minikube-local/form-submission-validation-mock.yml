@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app: form-submission-validation-mock
+  name: form-submission-validation
+data:
+  validate-form.json: |-
+    {
+      "request": {
+        "method": "POST",
+        "urlPattern": "/api/form-submissions/(.*)/validate"
+      },
+      "response": {
+        "status": 200,
+        "body": "{\"isValid\":\"true\"}",
+        "headers": {
+          "Content-Type": "application/json"
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: form-submission-validation-mock
+  name: form-submission-validation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: form-submission-validation-mock
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: form-submission-validation-mock
+    spec:
+      containers:
+        - image: holomekc/wiremock-gui:latest
+          name: form-submission-validation-service
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+          resources: { }
+          volumeMounts:
+            - mountPath: /home/wiremock/mappings
+              name: form-submission-validation-config
+      restartPolicy: Always
+      volumes:
+        - name: form-submission-validation-config
+          configMap:
+            name: form-submission-validation
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app: form-submission-validation-mock
+  name: form-submission-validation-service
+spec:
+  ports:
+    - name: java-port
+      port: 8080
+      targetPort: 8080
+  selector:
+    app: form-submission-validation-mock
