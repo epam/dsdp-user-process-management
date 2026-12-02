@@ -17,10 +17,14 @@
 package com.epam.digital.data.platform.bpmgateway.bphistory.config;
 
 import java.time.Clock;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.resilience.annotation.EnableResilientMethods;
 
 @Configuration
+@EnableResilientMethods
+@EnableConfigurationProperties(DelegationConfigProperties.class)
 public class GenericConfig {
 
   @Bean

@@ -33,6 +33,8 @@ public enum HistoryProcessInstanceStatusMessageTitle {
   COMPLETED(ProcessInstanceStatus.COMPLETED, null, "process-instance.status.title.completed"),
   EXTERNALLY_TERMINATED(ProcessInstanceStatus.EXTERNALLY_TERMINATED, null,
       "process-instance.status.title.externally-terminated"),
+  INTERNALLY_TERMINATED(ProcessInstanceStatus.INTERNALLY_TERMINATED, null,
+      "process-instance.status.title.internally-terminated"),
 
   PENDING(ProcessInstanceStatus.PENDING, SystemRole.OFFICER,
       "process-instance.status.title.pending"),

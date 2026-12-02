@@ -16,22 +16,22 @@
 
 package com.epam.digital.data.platform.bpmgateway.remote.impl;
 
-import com.epam.digital.data.platform.bpms.api.dto.DdmProcessDefinitionQueryDto;
-import com.epam.digital.data.platform.bpms.api.dto.enums.SortOrder;
-import com.epam.digital.data.platform.bpms.client.ProcessDefinitionRestClient;
-import com.epam.digital.data.platform.dataaccessor.sysvar.StartFormCephKeyVariable;
 import com.epam.digital.data.platform.bpmgateway.mapper.ProcessDefinitionMapper;
 import com.epam.digital.data.platform.bpmgateway.model.request.GetProcessDefinitionsParams;
 import com.epam.digital.data.platform.bpmgateway.model.response.CountResponse;
 import com.epam.digital.data.platform.bpmgateway.model.response.ProcessDefinitionResponse;
 import com.epam.digital.data.platform.bpmgateway.model.response.StartProcessInstanceResponse;
 import com.epam.digital.data.platform.bpmgateway.remote.ProcessDefinitionRemoteService;
+import com.epam.digital.data.platform.bpms.api.dto.DdmProcessDefinitionQueryDto;
+import com.epam.digital.data.platform.bpms.api.dto.StartProcessInstanceDto;
+import com.epam.digital.data.platform.bpms.api.dto.VariableValueDto;
+import com.epam.digital.data.platform.bpms.api.dto.enums.SortOrder;
+import com.epam.digital.data.platform.bpms.client.ProcessDefinitionRestClient;
+import com.epam.digital.data.platform.dataaccessor.sysvar.StartFormCephKeyVariable;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.camunda.bpm.engine.rest.dto.VariableValueDto;
-import org.camunda.bpm.engine.rest.dto.runtime.StartProcessInstanceDto;
 import org.springframework.stereotype.Service;
 
 @Slf4j

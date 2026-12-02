@@ -26,6 +26,8 @@ spec:
         {{- if .Values.istio.sidecar.enabled }}
         traffic.sidecar.istio.io/excludeOutboundPorts: {{ include "traffic.excludeOutboundPorts" . | squote }}
         sidecar.istio.io/inject: 'true'
+        sidecar.istio.io/logLevel: {{ .Values.logLevel | default "info" | lower | quote }}
+        sidecar.istio.io/agentLogLevel: {{ printf "all:%s" (.Values.logLevel | default "info" | lower) | quote }}
         {{- if .Values.istio.sidecar.requestsLimitsEnabled }}
         {{- include "user-process-management.istioResources" . | nindent 8 }}
         {{- else }}
@@ -49,7 +51,7 @@ spec:
       {{- end }}
       containers:
         - name: {{ include "user-process-management.name" . }}
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}{{ if .Values.image.digest }}@{{ .Values.image.digest }}{{ end }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - containerPort: {{ .Values.container.port }}
@@ -70,6 +72,20 @@ spec:
           {{- with .Values.container.extraEnvVars }}
             {{- tpl . $ | nindent 12 }}
           {{- end }}
+          {{- if .Values.postgres.ssl.enabled }}
+            - name: DB_URL_PROPERTIES
+              value: {{ printf "&sslmode=%s&sslrootcert=%s/%s&sslcert=%s/%s&sslkey=%s/%s" (.Values.postgres.ssl.sslmode | default "require") .Values.postgres.ssl.mountPath .Values.postgres.ssl.caFile .Values.postgres.ssl.mountPath .Values.postgres.ssl.certFile .Values.postgres.ssl.mountPath .Values.postgres.ssl.keyFile | quote }}
+          {{- end }}
+            {{- if .Values.logLevel }}
+            {{- if has (.Values.logLevel | lower) (list "warn" "error") }}
+            - name: SPRING_MAIN_BANNER_MODE
+              value: 'off'
+            - name: OTEL_JAVAAGENT_LOGGING
+              value: application
+            {{- end }}
+            - name: LOGGING_LEVEL_ROOT
+              value: {{ .Values.logLevel | upper | quote }}
+            {{- end }}
             - name: DB_HOST
             {{- if .Values.postgres.host }}
               value: {{ .Values.postgres.host }}
@@ -93,50 +109,50 @@ spec:
             - name: DB_USERNAME
               valueFrom:
                 secretKeyRef:
-                  key: processHistoryRoleName
+                  key: processHistorySvcName
                   name: {{ .Values.postgres.appSecretName }}
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  key: processHistoryRolePass
+                  key: processHistorySvcPass
                   name: {{ .Values.postgres.appSecretName }}
             - name: KAFKA_USER_KEYSTORE_CERTIFICATE
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.kafka.secretName }}
-                  key: user.crt
+                  name: {{ if .Values.certificate.kafka.enabled }}{{ include "user-process-management.certificate.kafkaSecretName" . }}{{ else }}{{ .Values.kafka.secretName }}{{ end }}
+                  key: {{ if .Values.certificate.kafka.enabled }}tls.crt{{ else }}user.crt{{ end }}
             - name: KAFKA_USER_KEYSTORE_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.kafka.secretName }}
-                  key: user.key
+                  name: {{ if .Values.certificate.kafka.enabled }}{{ include "user-process-management.certificate.kafkaSecretName" . }}{{ else }}{{ .Values.kafka.secretName }}{{ end }}
+                  key: {{ if .Values.certificate.kafka.enabled }}tls.key{{ else }}user.key{{ end }}
             - name: KAFKA_CLUSTER_TRUSTSTORE
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.kafka.secretName }}
+                  name: {{ if .Values.certificate.kafka.enabled }}{{ include "user-process-management.certificate.kafkaSecretName" . }}{{ else }}{{ .Values.kafka.secretName }}{{ end }}
                   key: ca.crt
             - name: SCHEMA_REGISTRY_KEYSTORE_CERTIFICATE
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.kafka.schemaRegistrySecretName }}
-                  key: user.crt
+                  name: {{ if .Values.certificate.kafka.enabled }}{{ include "user-process-management.certificate.kafkaSecretName" . }}{{ else }}{{ .Values.kafka.schemaRegistrySecretName }}{{ end }}
+                  key: {{ if .Values.certificate.kafka.enabled }}tls.crt{{ else }}user.crt{{ end }}
             - name: SCHEMA_REGISTRY_KEYSTORE_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.kafka.schemaRegistrySecretName }}
-                  key: user.key
+                  name: {{ if .Values.certificate.kafka.enabled }}{{ include "user-process-management.certificate.kafkaSecretName" . }}{{ else }}{{ .Values.kafka.schemaRegistrySecretName }}{{ end }}
+                  key: {{ if .Values.certificate.kafka.enabled }}tls.key{{ else }}user.key{{ end }}
             - name: SCHEMA_REGISTRY_CLUSTER_TRUSTSTORE
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.kafka.schemaRegistrySecretName }}
+                  name: {{ if .Values.certificate.kafka.enabled }}{{ include "user-process-management.certificate.kafkaSecretName" . }}{{ else }}{{ .Values.kafka.schemaRegistrySecretName }}{{ end }}
                   key: ca.crt
             - name: KEYCLOAK_SYSTEM_USER_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
                   key: clientSecret
                   name: {{ .Values.keycloak.externalTaskUser.secretName }}
-            - name: SPRING_CLOUD_BOOTSTRAP_ENABLED
-              value: 'true'
+            - name: SPRING_CONFIG_ADDITIONAL_LOCATION
+              value: 'file:/app/config/application.yaml,optional:file:/app/config/bp-grouping/bp-grouping.yml'
             - name: KUBERNETES_NAMESPACE_CURRENT
               valueFrom:
                 fieldRef:
@@ -145,7 +161,15 @@ spec:
             - name: SPRING_PROFILES_ACTIVE
               value: 'development'
             {{- end }}
+          envFrom:
+            - secretRef:
+                name: csrf-secret
           volumeMounts:
+            {{- if .Values.postgres.ssl.enabled }}
+            - name: postgres-ssl
+              mountPath: {{ .Values.postgres.ssl.mountPath | quote }}
+              readOnly: true
+            {{- end }}
             {{- with .Values.container.extraVolumeMounts }}
               {{- tpl . $ | nindent 12 }}
             {{- end }}
@@ -153,112 +177,10 @@ spec:
               mountPath: {{ .Values.container.appConfigMountPath }}
             - name: {{ .Values.configMaps.bpGrouping.name }}
               mountPath: {{ .Values.container.appConfigMountPath }}/{{ .Values.configMaps.bpGrouping.name }}
+      {{- with .Values.extraInitContainers }}
       initContainers:
-        - name: dbchecker
-          image: "{{ .Values.global.imageRegistry | default "docker.io" }}/{{ .Values.dbchecker.image.repository }}:{{ .Values.dbchecker.image.tag }}"
-          imagePullPolicy: {{ .Values.dbchecker.image.pullPolicy }}
-          securityContext:
-            {{- toYaml .Values.dbchecker.securityContext | nindent 12 }}
-          command:
-            - sh
-            - -c
-            - |
-              echo 'Waiting for Database to become ready...'
-
-              # Ensure environment variables are set
-              if [ -z "$PGHOST" ] || [ -z "$PGPORT" ]; then
-                echo "ERROR: PGHOST or PGPORT are not set properly."
-                exit 1
-              fi
-
-              until printf "." && nc -z -w 2 "$PGHOST" "$PGPORT"; do
-                  sleep 2;
-              done;
-
-              echo 'Database OK ✓'
-          resources:
-            {{- toYaml .Values.dbchecker.resources | nindent 12 }}
-          env:
-            - name: PGHOST
-              {{- if .Values.postgres.host }}
-              value: {{ .Values.postgres.host }}
-              {{- else }}
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.postgres.integrationSecretName }}
-                  key: address
-              {{- end }}
-            - name: PGPORT
-              {{- if .Values.postgres.port }}
-              value: {{ .Values.postgres.port | squote }}
-              {{- else }}
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.postgres.integrationSecretName }}
-                  key: port
-              {{- end }}
-        - name: kafkachecker
-          image: "{{ .Values.global.imageRegistry | default "docker.io" }}/{{ .Values.kafkachecker.image.repository }}:{{ .Values.kafkachecker.image.tag }}"
-          imagePullPolicy: {{ .Values.kafkachecker.image.pullPolicy }}
-          securityContext:
-            {{- toYaml .Values.kafkachecker.securityContext | nindent 12 }}
-          resources:
-            {{- toYaml .Values.kafkachecker.resources | nindent 12 }}
-          command:
-            - sh
-            - -c
-            - |
-              while true; do
-                for srv in $(echo $KAFKA_BOOTSTRAP_SERVERS | tr ',' ' '); do
-                  host=${srv%%:*}
-                  port=${srv##*:}
-                  echo "Checking $host:$port..."
-                  if nc -z -w 1 $host $port; then
-                    echo "Kafka $host:$port is reachable"
-                    exit 0
-                  fi
-                done
-                echo "Waiting for Kafka..."
-                sleep 10
-              done
-          env:
-            - name: KAFKA_BOOTSTRAP_SERVERS
-              value: {{ .Values.kafka.bootstrapServers }}
-        - name: auditchecker
-          image: "{{ .Values.global.imageRegistry | default "docker.io" }}/{{ .Values.auditchecker.image.repository }}:{{ .Values.auditchecker.image.tag }}"
-          imagePullPolicy: {{ .Values.auditchecker.image.pullPolicy }}
-          securityContext:
-            {{- toYaml .Values.auditchecker.securityContext | nindent 12 }}
-          command:
-            - sh
-            - -c
-            - |
-              echo 'Waiting for Kafka audit schema registry to become ready...'
-
-              # Ensure environment variables are set
-              if [ -z "$KAFKA_AUDIT_SCHEMA_REGISTRY_URL" ]; then
-                echo "ERROR: KAFKA_AUDIT_SCHEMA_REGISTRY_URL is not set properly."
-                exit 1
-              fi
-
-              while true; do
-                for url in $(echo $KAFKA_AUDIT_SCHEMA_REGISTRY_URL | tr ',' ' '); do
-                  host=${url%%:*}
-                  port=${url##*:}
-                  echo "Checking $host:$port..."
-                  if nc -z -w 1 $host $port; then
-                    echo "Kafka audit schema registry $host:$port is reachable"
-                    exit 0
-                  fi
-                done
-                echo "Waiting for Kafka audit schema registry..."
-                sleep 10
-              done
-          env:
-            - name: KAFKA_AUDIT_SCHEMA_REGISTRY_URL
-              value: {{ .Values.config.audit.kafka.schemaRegistryUrl | replace "https://" "" }}
-          resources:
-            {{- toYaml .Values.auditchecker.resources | nindent 12 }}
+      {{- tpl . $ | nindent 8 }}
+      {{- end }}
       {{- if .Values.serviceAccount.create }}
       serviceAccountName: {{ include "user-process-management.serviceAccountName" . }}
       {{- end }}
@@ -269,6 +191,19 @@ spec:
       securityContext: {{ toYaml .Values.podSecurityContext | nindent 8 }}
       {{- end }}
       volumes:
+        {{- if .Values.postgres.ssl.enabled }}
+        - name: postgres-ssl
+          secret:
+            secretName: {{ if .Values.certificate.postgres.enabled }}{{ include "user-process-management.certificate.postgresSecretName" . }}{{ else }}{{ .Values.postgres.integrationSecretName }}{{ end }}
+            defaultMode: {{ .Values.postgres.ssl.defaultMode }}
+            items:
+              - key: {{ if .Values.certificate.postgres.enabled }}ca.crt{{ else }}cacert{{ end }}
+                path: {{ .Values.postgres.ssl.caFile | quote }}
+              - key: {{ if .Values.certificate.postgres.enabled }}tls.crt{{ else }}cert{{ end }}
+                path: {{ .Values.postgres.ssl.certFile | quote }}
+              - key: {{ if .Values.certificate.postgres.enabled }}key.der{{ else }}key_der{{ end }}
+                path: {{ .Values.postgres.ssl.keyFile | quote }}
+        {{- end }}
         {{- with .Values.container.extraVolumes }}
           {{- tpl . $ | nindent 8 }}
         {{- end }}

@@ -21,6 +21,11 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
 import org.springframework.http.HttpHeaders;
+import org.springframework.security.core.Authentication;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface RestControllerMapper {
@@ -28,4 +33,17 @@ public interface RestControllerMapper {
   @Mapping(target = "accessToken", expression = "java(httpHeaders.getFirst(\"X-Access-Token\"))")
   @Mapping(target = "preferredLanguages", source = "acceptLanguageAsLocales")
   UserMetadata toUserMetadata(HttpHeaders httpHeaders);
+
+  @Mapping(target = "accessToken", source = "authentication.credentials")
+  @Mapping(target = "userName", expression = "java(authentication.getName())")
+  @Mapping(target = "preferredLanguages", source = "acceptLanguageAsLocales")
+  UserMetadata toUserMetadata(Authentication authentication, List<Locale> acceptLanguageAsLocales);
+
+  default String toAccessToken(Object credentials) {
+    if (Objects.nonNull(credentials)) {
+      return credentials.toString();
+    }
+    return null;
+  }
+
 }

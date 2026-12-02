@@ -1,3 +1,9 @@
+{{- define "user-process-management.certificate.kafkaSecretName" -}}
+{{- printf "%s-client-tls-kafka" (include "user-process-management.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- end }}
+{{- define "user-process-management.certificate.postgresSecretName" -}}
+{{- printf "%s-client-tls-postgres" (include "user-process-management.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- end }}
 {{/*
 Expand the name of the chart.
 */}}
@@ -75,9 +81,17 @@ sidecar.istio.io/proxyMemory: {{ .Values.istio.sidecar.resources.requests.memory
 {{- printf "%s-%s" (include "keycloak.urlPrefix" .) (index .Values "keycloak" "realms" "mygov-biz") -}}
 {{- end -}}
 
+{{- define "issuer.officer-portal" -}}
+{{- printf "%s-%s" (include "keycloak.urlPrefix" .) .Values.keycloak.realms.officerPortal -}}
+{{- end }}
+
 {{- define "jwksUri.mygov-biz" -}}
 {{- printf "%s-%s%s" (include "keycloak.urlPrefix" .) (index .Values "keycloak" "realms" "mygov-biz") .Values.keycloak.certificatesEndpoint -}}
 {{- end -}}
+
+{{- define "jwksUri.officer-portal" -}}
+{{- printf "%s-%s%s" (include "keycloak.urlPrefix" .) .Values.keycloak.realms.officerPortal .Values.keycloak.certificatesEndpoint -}}
+{{- end }}
 
 {{- define "traffic.excludeOutboundPorts" }}
 {{- $ports := list }}

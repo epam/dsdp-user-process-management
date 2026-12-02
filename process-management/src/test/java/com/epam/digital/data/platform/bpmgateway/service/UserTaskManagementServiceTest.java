@@ -39,8 +39,8 @@ import com.epam.digital.data.platform.starter.validation.dto.FormValidationRespo
 import com.epam.digital.data.platform.starter.validation.service.FormValidationService;
 import com.epam.digital.data.platform.storage.form.dto.FormDataDto;
 import com.epam.digital.data.platform.storage.form.exception.FormDataRepositoryCommunicationException;
-import com.epam.digital.data.platform.storage.form.model.ApplicationStepInfo;
-import com.epam.digital.data.platform.storage.form.service.ApplicationContextService;
+import com.epam.digital.data.platform.model.ApplicationStepInfo;
+import com.epam.digital.data.platform.storage.context.service.ApplicationContextService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -60,10 +60,12 @@ import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -263,10 +265,10 @@ class UserTaskManagementServiceTest {
     doReturn(stepsService).when(applicationContextService).steps();
 
     doReturn(FormValidationResponseDto.builder().isValid(true).build())
-        .when(formValidationService).validateForm("form", FormDataValidationDto.builder()
+        .when(formValidationService).validateForm(eq("form"), eq(FormDataValidationDto.builder()
             .data(new LinkedHashMap<>())
             .processInstanceId("process")
-            .build());
+            .build()), isNull());
 
     doReturn(new JwtClaimsDto()).when(tokenParser).parseClaims(any());
     doReturn("{}").when(tokenParser).serializeClaims(any(JwtClaimsDto.class));
@@ -279,6 +281,32 @@ class UserTaskManagementServiceTest {
 
     var response = service.completeTaskById(taskId, formData, userMetadata);
     assertThat(response).isSameAs(expectedResponse);
+  }
+
+  @Test
+  void completeTaskById_shouldSkipValidationWithActionCode() {
+    var taskId = "task";
+    var formData = new FormDataDto();
+    formData.setData(new LinkedHashMap<>(Map.of(
+        "_action_code", "_action_back",
+        "attachment", List.of(Map.of("id", "other-user-file", "checksum", "checksum")))));
+    var task = new UserTaskWithDataResponse();
+    task.setId(taskId);
+    task.setAssignee("user");
+    task.setFormKey("form");
+    task.setProcessInstanceId("child");
+    task.setRootProcessInstanceId("application");
+    doReturn(task).when(remoteService).getUserTaskById(taskId);
+    doReturn(stepsService).when(applicationContextService).steps();
+    doReturn(new JwtClaimsDto()).when(tokenParser).parseClaims("token");
+    var completed = new CompletedTaskResponse();
+    doReturn(completed).when(remoteService).completeTaskById(taskId);
+    SecurityContextHolder.getContext()
+        .setAuthentication(new UsernamePasswordAuthenticationToken("user", "password"));
+
+    assertThat(service.completeTaskById(taskId, formData, UserMetadata.builder().accessToken("token").build()))
+        .isSameAs(completed);
+    verifyNoInteractions(formValidationService);
   }
 
   @Test
@@ -296,10 +324,10 @@ class UserTaskManagementServiceTest {
     doReturn(expectedTask).when(remoteService).getUserTaskById(taskId);
 
     doReturn(FormValidationResponseDto.builder().isValid(false).build())
-        .when(formValidationService).validateForm("form", FormDataValidationDto.builder()
+        .when(formValidationService).validateForm(eq("form"), eq(FormDataValidationDto.builder()
             .data(new LinkedHashMap<>())
             .processInstanceId("process")
-            .build());
+            .build()), isNull());
 
     SecurityContextHolder.getContext()
         .setAuthentication(new UsernamePasswordAuthenticationToken("user", "password"));
@@ -324,10 +352,10 @@ class UserTaskManagementServiceTest {
     doReturn(stepsService).when(applicationContextService).steps();
 
     doReturn(FormValidationResponseDto.builder().isValid(true).build())
-        .when(formValidationService).validateForm("form", FormDataValidationDto.builder()
+        .when(formValidationService).validateForm(eq("form"), eq(FormDataValidationDto.builder()
             .data(new LinkedHashMap<>())
             .processInstanceId("process")
-            .build());
+            .build()), isNull());
 
     doReturn(new JwtClaimsDto()).when(tokenParser).parseClaims(any());
     doReturn("{}").when(tokenParser).serializeClaims(any(JwtClaimsDto.class));
@@ -361,10 +389,10 @@ class UserTaskManagementServiceTest {
     doReturn(stepsService).when(applicationContextService).steps();
 
     doReturn(FormValidationResponseDto.builder().isValid(true).build())
-        .when(formValidationService).validateForm("form", FormDataValidationDto.builder()
+        .when(formValidationService).validateForm(eq("form"), eq(FormDataValidationDto.builder()
             .data(new LinkedHashMap<>())
             .processInstanceId("process")
-            .build());
+            .build()), isNull());
 
     doReturn(new JwtClaimsDto()).when(tokenParser).parseClaims(any());
     doReturn("{}").when(tokenParser).serializeClaims(any(JwtClaimsDto.class));
@@ -395,16 +423,16 @@ class UserTaskManagementServiceTest {
     expectedTask.setAssignee("user");
     expectedTask.setFormKey("form");
     expectedTask.setProcessInstanceId("process");
-    expectedTask.setRootProcessInstanceId("process");
+    expectedTask.setRootProcessInstanceId("application");
     expectedTask.setSignatureValidationPack(Set.of(Subject.INDIVIDUAL));
     doReturn(expectedTask).when(remoteService).getUserTaskById(taskId);
     doReturn(stepsService).when(applicationContextService).steps();
 
     doReturn(FormValidationResponseDto.builder().isValid(true).build())
-        .when(formValidationService).validateForm("form", FormDataValidationDto.builder()
+        .when(formValidationService).validateForm(eq("form"), eq(FormDataValidationDto.builder()
             .data(new LinkedHashMap<>())
             .processInstanceId("process")
-            .build());
+            .build()), eq("application"));
 
     doReturn(new JwtClaimsDto()).when(tokenParser).parseClaims(any());
     doReturn("{}").when(tokenParser).serializeClaims(any(JwtClaimsDto.class));
@@ -414,11 +442,11 @@ class UserTaskManagementServiceTest {
 
     service.saveFormData(taskId, formData, userMetadata);
 
-    verify(stepsService).put(eq("process"), eq("task"), argumentCaptor.capture());
+    verify(stepsService).put(eq("application"), eq("task"), argumentCaptor.capture());
     assertThat(argumentCaptor.getValue())
         .hasFieldOrPropertyWithValue("id", "123")
         .hasFieldOrPropertyWithValue("type", ApplicationStepInfo.StepType.FORM_SUBMISSION)
-        .hasFieldOrPropertyWithValue("status", ApplicationStepInfo.Status.SUCCESS)
+        .hasFieldOrPropertyWithValue("status", ApplicationStepInfo.Status.PENDING)
         .hasFieldOrPropertyWithValue("details", null)
         .extracting("form")
         .hasFieldOrPropertyWithValue("key", "form")

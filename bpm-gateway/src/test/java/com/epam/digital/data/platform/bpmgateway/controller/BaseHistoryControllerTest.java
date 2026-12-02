@@ -16,28 +16,29 @@
 
 package com.epam.digital.data.platform.bpmgateway.controller;
 
-import java.util.UUID;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.web.servlet.MockMvc;
-
 import com.epam.digital.data.platform.bpmgateway.BpmGatewayApplication;
 import com.epam.digital.data.platform.bpmgateway.bphistory.service.HistoryProcessService;
 import com.epam.digital.data.platform.bpmgateway.bphistory.service.HistoryTaskService;
 import com.epam.digital.data.platform.bpmgateway.bphistory.service.JwtInfoProvider;
 import com.epam.digital.data.platform.bpmgateway.config.TestBeansConfig;
 import com.epam.digital.data.platform.bpmgateway.mapper.DigitalServiceMapper;
+import com.epam.digital.data.platform.settings.client.BpSettingsClient;
+import com.epam.digital.data.platform.bpmgateway.util.EmployeeUsernameResolver;
 import com.epam.digital.data.platform.bpmgateway.remote.SignatureFileValidationRemoteService;
 import com.epam.digital.data.platform.bpmgateway.service.ProcessDefinitionService;
 import com.epam.digital.data.platform.bpmgateway.service.UserTaskManagementService;
 import com.epam.digital.data.platform.starter.security.PermitAllWebSecurityConfig;
-import com.epam.digital.data.platform.storage.form.service.ApplicationContextService;
+import com.epam.digital.data.platform.starter.security.jwt.JwtSecurityContextUtils;
+import com.epam.digital.data.platform.storage.context.service.ApplicationContextService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import java.util.UUID;
 
 @WebMvcTest
 @TestPropertySource(properties = {"platform.security.enabled=false"})
@@ -51,20 +52,26 @@ public abstract class BaseHistoryControllerTest {
 
   @Autowired
   protected MockMvc mockMvc;
-  @MockBean
+  @MockitoBean
   protected HistoryTaskService taskService;
-  @MockBean
+  @MockitoBean
   protected HistoryProcessService processService;
-  @MockBean
+  @MockitoBean
   protected JwtInfoProvider jwtInfoProvider;
-  @MockBean
+  @MockitoBean
+  protected JwtSecurityContextUtils jwtSecurityContextUtils;
+  @MockitoBean
   protected ProcessDefinitionService processDefinitionService;
-  @MockBean
+  @MockitoBean
   protected UserTaskManagementService userTaskManagementService;
-  @MockBean
+  @MockitoBean
   protected DigitalServiceMapper digitalServiceMapper;
-  @MockBean
+  @MockitoBean
   protected ApplicationContextService applicationContextService;
-  @MockBean
+  @MockitoBean
   protected SignatureFileValidationRemoteService signatureFileValidationRemoteService;
+  @MockitoBean
+  protected BpSettingsClient bpSettingsClient;
+  @MockitoBean
+  protected EmployeeUsernameResolver employeeUsernameResolver;
 }

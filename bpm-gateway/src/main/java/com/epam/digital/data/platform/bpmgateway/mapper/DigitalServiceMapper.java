@@ -18,9 +18,11 @@ package com.epam.digital.data.platform.bpmgateway.mapper;
 
 import com.epam.digital.data.platform.bphistory.model.HistoryProcess;
 import com.epam.digital.data.platform.bpmgateway.model.ApplicationResponse;
+import com.epam.digital.data.platform.bpmgateway.model.CompletedStep;
 import com.epam.digital.data.platform.bpmgateway.model.StepResponse;
 import com.epam.digital.data.platform.bpmgateway.model.response.StartProcessInstanceResponse;
-import com.epam.digital.data.platform.storage.form.model.ApplicationStepInfo;
+import com.epam.digital.data.platform.bpmgateway.service.ApplicationStepService;
+import com.epam.digital.data.platform.model.ApplicationStepInfo;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
@@ -32,7 +34,7 @@ import java.util.Collections;
 import java.util.List;
 
 @Primary
-@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE)
+@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE, imports = ApplicationStepService.class)
 public interface DigitalServiceMapper extends RestControllerMapper {
 
   @Mapping(target = "application", expression =
@@ -45,6 +47,11 @@ public interface DigitalServiceMapper extends RestControllerMapper {
   ApplicationResponse toApplicationResponse(HistoryProcess historyProcess,
                                             Collection<Object> applicationStepInfos);
 
+  @Mapping(target = "application", expression =
+      "java(toApplication(completedStep, applicationStepInfos))")
+  ApplicationResponse toApplicationResponse(CompletedStep completedStep,
+                                            Collection<Object> applicationStepInfos);
+
   @Mapping(target = "id", source = "startProcessInstanceResponse.id")
   @Mapping(target = "status", expression = "java(toApplicationStatus(startProcessInstanceResponse))")
   @Mapping(target = "steps", expression = "java(toSteps(applicationStepInfos))")
@@ -55,6 +62,16 @@ public interface DigitalServiceMapper extends RestControllerMapper {
   @Mapping(target = "status", expression = "java(toApplicationStatus(historyProcess))")
   @Mapping(target = "steps", expression = "java(toSteps(applicationStepInfos))")
   ApplicationResponse.Application toApplication(HistoryProcess historyProcess,
+                                                Collection<Object> applicationStepInfos);
+
+  @Mapping(target = "id", source = "completedStep.applicationId")
+  @Mapping(target = "status", expression = "java(toApplicationStatus(completedStep))")
+  @Mapping(target = "steps", expression = "java(toSteps(applicationStepInfos))")
+  @Mapping(target = "pollInitialDelay", expression =
+      "java(completedStep.getLongVariable(ApplicationStepService.POLL_INITIAL_DELAY_VARIABLE))")
+  @Mapping(target = "pollMaxDelay", expression =
+      "java(completedStep.getLongVariable(ApplicationStepService.POLL_MAX_DELAY_VARIABLE))")
+  ApplicationResponse.Application toApplication(CompletedStep completedStep,
                                                 Collection<Object> applicationStepInfos);
 
   @Mapping(target = "type", expression = "java(mapStepTypeToString(applicationStepInfo.type()))")
@@ -83,6 +100,15 @@ public interface DigitalServiceMapper extends RestControllerMapper {
   }
 
   default ApplicationResponse.Application.Status toApplicationStatus(
+      CompletedStep completedStep) {
+    if (completedStep.isEnded()) {
+      return ApplicationResponse.Application.Status.COMPLETED;
+    } else {
+      return ApplicationResponse.Application.Status.IN_PROGRESS;
+    }
+  }
+
+  default ApplicationResponse.Application.Status toApplicationStatus(
       HistoryProcess historyProcess) {
     return switch (historyProcess.getState()) {
       case "ACTIVE", "PENDING" -> ApplicationResponse.Application.Status.IN_PROGRESS;
@@ -102,6 +128,7 @@ public interface DigitalServiceMapper extends RestControllerMapper {
       case SIMA -> "sima-app";
       case FORM_SUBMISSION -> "form_submission";
       case SIGNATURE_UPLOAD -> "signature_upload";
+      case PAYMENT -> "payment";
     };
   }
 }

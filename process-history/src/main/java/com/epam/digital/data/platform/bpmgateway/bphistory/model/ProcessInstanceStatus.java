@@ -22,5 +22,18 @@ public enum ProcessInstanceStatus {
   SUSPENDED,
 
   COMPLETED,
-  EXTERNALLY_TERMINATED
+  EXTERNALLY_TERMINATED,
+  INTERNALLY_TERMINATED,
+
+  /*
+   * Outcomes of a COMPLETED process. They are never stored as a process state: the history list
+   * derives them from the completion result the BPMN set, so the client can pick a colour from
+   * the code alone.
+   */
+  CANCELLED_BY_TIMEOUT,
+  CANCELLED_BY_APPLICANT,
+  CALLBACK_NOT_RECEIVED,
+  REJECTED,
+  PAYMENT_FAILED,
+  TERMINATED_BY_USER_ERROR
 }

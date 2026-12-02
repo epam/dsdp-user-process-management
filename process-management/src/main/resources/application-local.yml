@@ -1,8 +1,11 @@
 server:
   port: 8085
 
-dso:
-  url: http://localhost:8081
+logging:
+  config: classpath:log4j2-local-console.xml
+
+drdp:
+  enabled: false
 
 form-submission-validation:
   url: http://localhost:8084
@@ -10,8 +13,13 @@ form-submission-validation:
 bpms:
   url: http://localhost:8080
 
+digital-document-service:
+  url: http://localhost:8080
 digital-signature-service:
   url: http://localhost:8082
+
+bp-settings-service:
+  url: http://localhost:8083
 
 storage:
   application-context:
@@ -30,11 +38,11 @@ s3:
 
 # Management configuration
 management:
-  otlp:
-    otel:
-      enabled: true
+  opentelemetry:
+    enabled: true
     tracing:
-      endpoint: http://jaeger-collector.opentelemetry-operator:4318/v1/traces
+      otlp:
+        endpoint: http://jaeger-collector.opentelemetry-operator:4318/v1/traces
   endpoint:
     health:
       probes:
@@ -55,6 +63,7 @@ audit:
   kafka:
     bootstrap: localhost:9092
     topic: audit-events
-    schema-registry-url: http://localhost:8081
+    schema-registry:
+      url: http://localhost:8081
     ssl:
       enabled: false

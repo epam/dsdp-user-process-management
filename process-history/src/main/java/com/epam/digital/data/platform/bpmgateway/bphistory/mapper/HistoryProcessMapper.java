@@ -24,6 +24,7 @@ import com.epam.digital.data.platform.bpmgateway.bphistory.model.response.Runtim
 import com.epam.digital.data.platform.bpmgateway.bphistory.repository.entity.ReadOnlyBpmHistoryProcess;
 import com.epam.digital.data.platform.starter.security.SystemRole;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.mapstruct.Context;
 import org.mapstruct.IterableMapping;
@@ -44,7 +45,8 @@ public interface HistoryProcessMapper {
       @Context SystemRole systemRole);
 
   @Named("toHistoryProcessModel")
-  @Mapping(target = "status.code", source = "state")
+  @Mapping(target = "status.code", source = "bpmHistoryProcessDto",
+      qualifiedByName = "toHistoryStatusCode")
   @Mapping(target = "status.title", source = "bpmHistoryProcessDto")
   HistoryProcessResponse toModel(HistoryProcess bpmHistoryProcessDto,
       @Context SystemRole systemRole);
@@ -77,4 +79,52 @@ public interface HistoryProcessMapper {
 
     return Objects.isNull(messageTitle) ? null : messageTitle.getMessageKey();
   }
+
+  /**
+   * Status code of a process in the history list. A {@code COMPLETED} process gets the code of
+   * its outcome when the completion result (the text a BPMN sets through
+   * {@code defineBusinessProcessStatusDelegate}) is one of {@link #COMPLETION_RESULT_CODES},
+   * compared ignoring case and surrounding spaces. Any other process keeps its state as the code.
+   */
+  @Named("toHistoryStatusCode")
+  default ProcessInstanceStatus toHistoryStatusCode(HistoryProcess bpmHistoryProcessDto) {
+    var state = bpmHistoryProcessDto.getState();
+    if (state == null) {
+      return null;
+    }
+    var stateCode = ProcessInstanceStatus.valueOf(state);
+    var completionResult = bpmHistoryProcessDto.getCompletionResult();
+    if (stateCode != ProcessInstanceStatus.COMPLETED || completionResult == null) {
+      return stateCode;
+    }
+    return COMPLETION_RESULT_CODES.getOrDefault(
+        toLowerCaseByChar(completionResult.trim()), ProcessInstanceStatus.COMPLETED);
+  }
+
+  /**
+   * Lower case by single characters: unlike {@link String#toLowerCase}, it turns the Azerbaijani
+   * "İ" into a plain "i", without the combining dot.
+   */
+  private static String toLowerCaseByChar(String value) {
+    var result = new StringBuilder(value.length());
+    value.chars().forEach(c -> result.append((char) Character.toLowerCase(c)));
+    return result.toString();
+  }
+
+  /**
+   * Completion results, in lower case, that give a completed process its own code.
+   */
+  Map<String, ProcessInstanceStatus> COMPLETION_RESULT_CODES = Map.ofEntries(
+      Map.entry("cancelled by timeout", ProcessInstanceStatus.CANCELLED_BY_TIMEOUT),
+      Map.entry("cancelled by applicant", ProcessInstanceStatus.CANCELLED_BY_APPLICANT),
+      Map.entry("callback hasn't been received", ProcessInstanceStatus.CALLBACK_NOT_RECEIVED),
+      // BPMNs word a rejection in several ways; every one of them is the same outcome
+      Map.entry("application rejected", ProcessInstanceStatus.REJECTED),
+      Map.entry("rejected", ProcessInstanceStatus.REJECTED),
+      Map.entry("imtina edildi", ProcessInstanceStatus.REJECTED),
+      Map.entry("your application for technopark residency has been rejected",
+          ProcessInstanceStatus.REJECTED),
+      Map.entry("payment was failed", ProcessInstanceStatus.PAYMENT_FAILED),
+      Map.entry("terminated by user after execution error",
+          ProcessInstanceStatus.TERMINATED_BY_USER_ERROR));
 }

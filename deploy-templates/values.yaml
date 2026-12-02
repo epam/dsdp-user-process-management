@@ -1,15 +1,26 @@
 dnsWildcard: "svc.cluster.local"
 clusterName: ""
 
+certificate:
+  kafka:
+    enabled: false
+  postgres:
+    enabled: false
+  issuerName: ""
+
+logLevel: info
+
 global:
-  deploymentMode: "development"
+  deploymentMode: null
   deploymentStrategy: RollingUpdate
-  supportedLanguages:
-    - en
+  # -- Default locale; two-letter code, e.g. uk / az / en. Set per environment.
+  language: ""
+  # -- Supported locales; two-letter codes, e.g. uk / az / en. Set per environment.
+  supportedLanguages: []
   imageRegistry:
   imagePullSecrets: []
-
-language: uk
+  drdp:
+    enabled: false
 
 image:
   pullPolicy: IfNotPresent
@@ -17,28 +28,52 @@ image:
     - regcred
   repository: user-process-management
   tag: latest
+  digest: ""
 
 replicas: ""  # if empty, default value 1 will be used
 
 config:
+  spring:
+    cloud:
+      openfeign:
+        client:
+          config:
+            default:
+              connectTimeout: 5000
+              readTimeout: 30000
+        httpclient:
+          hc5:
+            enabled: true
+          maxConnections: 200
+          maxConnectionsPerRoute: 50
   bpms:
     url: "http://bpms:8080"
-  dso:
-    url: "https://digital-signature-ops:8080"
   form-submission-validation:
     url: "http://form-submission-validation:8080"
+  digital-document-service:
+    url: "http://digital-document-service:8080"
   digital-signature-service:
-    url: "http://digital-signature-service-az:8080"
+    url: "http://digital-signature-service:8080"
+  bp-settings-service:
+    url: "http://bp-settings-service:8080"
+  digitalSignature:
+    provider: nop
   server:
     max-http-request-header-size: 16KB
 
   platform:
     security:
       csrf:
-        enabled: false
+        enabled: true
   audit:
     kafka:
       schemaRegistryUrl: ""
+  completeStepMaxDelay: 10000
+  historyLookup:
+    maxRetries: 0
+    delay: 200
+  delegation:
+    claimPaths: {}
   tracing:
     samplingProbability: 0.1
 
@@ -81,47 +116,18 @@ container:
 #    limits: {}
 #    requests: {}
 
-dbchecker:
-  enabled: true
-  image:
-    pullPolicy: IfNotPresent
-    repository: busybox
-    tag: 1.32
-  securityContext:
-    allowPrivilegeEscalation: false
-    runAsGroup: 1000
-    runAsNonRoot: true
-    runAsUser: 1000
-
-kafkachecker:
-  enabled: true
-  image:
-    pullPolicy: IfNotPresent
-    repository: busybox
-    tag: 1.32
-  securityContext:
-    allowPrivilegeEscalation: false
-    runAsGroup: 1000
-    runAsNonRoot: true
-    runAsUser: 1000
-
-auditchecker:
-  enabled: true
-  image:
-    pullPolicy: IfNotPresent
-    repository: busybox
-    tag: 1.32
-  securityContext:
-    allowPrivilegeEscalation: false
-    runAsGroup: 1000
-    runAsNonRoot: true
-    runAsUser: 1000
-
 postgres:
   database: "process_history"
   databaseOverwrite: ""  # If name not <.Values.clusterName>-< .Release.Namespace >-< .Values.postgres.database >
   integrationSecretName: "postgresql-connection-details"
   appSecretName: "postgresql-app-secrets"
+  ssl:
+    enabled: false
+    mountPath: /etc/x509/pg
+    defaultMode: 0440
+    caFile: cacert
+    certFile: cert
+    keyFile: key_der
   # optianoal parameters if secret does not include connection parameters
   host: ""
   port: ""
@@ -142,6 +148,7 @@ keycloak:
   realms:
     admin: admin
     mygov-biz: mygov-biz-portal
+    officerPortal: officer-portal
   externalTaskUser:
     clientId: external-task-user
     secretName: keycloak-client-external-task-user-realm-admin-secret
@@ -149,7 +156,10 @@ keycloak:
 otelExporter:
   endpoint: "http://jaeger-collector.opentelemetry-operator:4318/v1/traces"
 
-extraTrafficExcludeOutboundPorts: "6379,9093,9092,5432,6380,26379,26380"
+jaegerTracing:
+  enabled: false
+
+extraTrafficExcludeOutboundPorts: ""
 
 hpa:
   enabled: false
@@ -167,17 +177,20 @@ istio:
 monitoring:
   namespace: monitoring
 
-prometheus:
-  endpoints:
-    - port: "{{ .Values.service.port }}"
-      scrapePath: "/actuator/prometheus-text"
-
 storage:
   applicationContext:
     type: external
   externalContext:
     service:
       baseUrl: http://application-external-context:8080/v1alpha/applications
+
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: kong
+  extraIngressFrom: []
 
 service:
   port: 8080
@@ -195,3 +208,9 @@ serviceMonitor:
     interval: 15s
     scrapePath: /stats/prometheus
     port: 15090
+
+podSecurityContext:
+  fsGroup: 1000
+  runAsGroup: 1000
+  runAsUser: 1000
+  runAsNonRoot: true

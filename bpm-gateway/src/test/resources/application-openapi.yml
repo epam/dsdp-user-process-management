@@ -5,13 +5,18 @@ spring:
     exclude:
     - com.epam.digital.data.platform.starter.database.DatabaseAutoConfiguration
     - com.epam.digital.data.platform.starter.actuator.ActuatorAutoConfiguration
-    - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+    - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
     - com.epam.digital.data.platform.starter.audit.AuditAutoConfiguration
+
+drdp:
+  enabled: true
 
 bpms:
   url: http://localhost:8090
 
-dso:
+digital-document-service:
+  url: http://localhost:8095
+digital-signature-service:
   url: http://localhost:8094
 
 platform:
@@ -21,6 +26,9 @@ platform:
 
 form-submission-validation:
   url: http://localhost:8083
+
+bp-settings-service:
+  url: http://localhost:8097
 
 kubernetes:
   namespace:
@@ -33,4 +41,4 @@ global:
 management:
   endpoint:
     health:
-      enabled: false
+      access: none

@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
 @FeignClient(
-    name = "digital-signature-service-az",
+    name = "digital-signature-service",
     url = "${digital-signature-service.url}"
 )
 public interface DigitalSignatureServiceClient {

@@ -16,6 +16,8 @@
 
 package com.epam.digital.data.platform.bpmgateway.controller;
 
+import com.epam.digital.data.platform.bpmgateway.audit.annotation.AuditableController;
+import com.epam.digital.data.platform.bpmgateway.audit.model.AuditAction;
 import com.epam.digital.data.platform.bpmgateway.mapper.RestControllerMapper;
 import com.epam.digital.data.platform.bpmgateway.model.request.GetProcessDefinitionsParams;
 import com.epam.digital.data.platform.bpmgateway.model.response.CountResponse;
@@ -36,6 +38,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,6 +50,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RequiredArgsConstructor
 @RestController
 @PreAuthorizeAnySystemRole
@@ -90,6 +94,11 @@ public class ProcessDefinitionController {
               content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
           ),
           @ApiResponse(
+              responseCode = "403",
+              description = "User is not authorized to access this process definition",
+              content = @Content(schema = @Schema(implementation = SystemErrorDto.class))
+          ),
+          @ApiResponse(
               description = "Business process definition hasn't found",
               responseCode = "404",
               content = @Content(schema = @Schema(implementation = SystemErrorDto.class))),
@@ -101,7 +110,9 @@ public class ProcessDefinitionController {
       }
   )
   public ProcessDefinitionResponse getProcessDefinitionByKey(@PathVariable("key") String key) {
-    return processDefinitionService.getProcessDefinitionByKey(key);
+    var result = processDefinitionService.getProcessDefinitionByKey(key);
+    log.info("Process definition retrieved: key={}, id={}, name={}, suspended={}", result.getKey(), result.getId(), result.getName(), result.isSuspended());
+    return result;
   }
 
   @GetMapping
@@ -157,7 +168,9 @@ public class ProcessDefinitionController {
           )
       })
   public List<ProcessDefinitionResponse> getProcessDefinitions(GetProcessDefinitionsParams params) {
-    return processDefinitionService.getProcessDefinitions(params);
+    var result = processDefinitionService.getProcessDefinitions(params);
+    log.info("Retrieved {} process definitions", result.size());
+    return result;
   }
 
   @GetMapping("/count")
@@ -209,7 +222,9 @@ public class ProcessDefinitionController {
           )
       })
   public CountResponse countProcessDefinitions(GetProcessDefinitionsParams params) {
-    return processDefinitionService.countProcessDefinitions(params);
+    var result = processDefinitionService.countProcessDefinitions(params);
+    log.info("Process definitions count: {}", result.getCount());
+    return result;
   }
 
   @PostMapping("/{key}/start")
@@ -255,11 +270,14 @@ public class ProcessDefinitionController {
               responseCode = "500",
               content = @Content(schema = @Schema(implementation = SystemErrorDto.class)))
       })
+  @AuditableController(action = AuditAction.START_PROCESS)
   @ResponseBody
   public StartProcessInstanceResponse startProcessInstance(@PathVariable("key") String key,
       @RequestHeader HttpHeaders httpHeaders) {
     var userMetadata = mapper.toUserMetadata(httpHeaders);
-    return processDefinitionService.startProcessInstance(key, userMetadata);
+    var result = processDefinitionService.startProcessInstance(key, userMetadata);
+    log.info("Process instance started: id={}, processDefinitionId={}", result.getId(), result.getProcessDefinitionId());
+    return result;
   }
 
   @PostMapping("/{key}/start-with-form")
@@ -319,10 +337,13 @@ public class ProcessDefinitionController {
               responseCode = "500",
               content = @Content(schema = @Schema(implementation = SystemErrorDto.class)))
       })
+  @AuditableController(action = AuditAction.START_PROCESS)
   @ResponseBody
   public StartProcessInstanceResponse startProcessInstanceWithForm(@PathVariable("key") String key,
       @RequestBody FormDataDto formDataDto, @RequestHeader HttpHeaders httpHeaders) {
     var userMetadata = mapper.toUserMetadata(httpHeaders);
-    return processDefinitionService.startProcessInstanceWithRequiredForm(key, formDataDto, userMetadata);
+    var result = processDefinitionService.startProcessInstanceWithRequiredForm(key, formDataDto, userMetadata);
+    log.info("Process instance started: id={}, processDefinitionId={}", result.getId(), result.getProcessDefinitionId());
+    return result;
   }
 }

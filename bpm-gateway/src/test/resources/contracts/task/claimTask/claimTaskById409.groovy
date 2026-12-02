@@ -34,7 +34,7 @@ Contract.make {
     status CONFLICT()
     body(
         traceId: 'traceId',
-        code: '409 CONFLICT',
+        code: 'CONFLICT',
         message: '409 message',
         messageKey: 'user-task.already-assigned',
         messageParameters: [

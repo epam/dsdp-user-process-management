@@ -36,8 +36,8 @@ import com.epam.digital.data.platform.starter.security.jwt.TokenParser;
 import com.epam.digital.data.platform.starter.validation.dto.FormValidationResponseDto;
 import com.epam.digital.data.platform.starter.validation.service.FormValidationService;
 import com.epam.digital.data.platform.storage.form.dto.FormDataDto;
-import com.epam.digital.data.platform.storage.form.model.ApplicationStepInfo;
-import com.epam.digital.data.platform.storage.form.service.ApplicationContextService;
+import com.epam.digital.data.platform.model.ApplicationStepInfo;
+import com.epam.digital.data.platform.storage.context.service.ApplicationContextService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -53,6 +53,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -150,7 +151,7 @@ class ProcessDefinitionServiceTest {
         .thenReturn(processDefinition);
 
     var formValidationResult = FormValidationResponseDto.builder().isValid(true).build();
-    when(formValidationService.validateForm(eq(startFormKey), any()))
+    when(formValidationService.validateForm(eq(startFormKey), any(), isNull()))
         .thenReturn(formValidationResult);
     doReturn(stepsService).when(applicationContextService).steps();
 
@@ -200,7 +201,7 @@ class ProcessDefinitionServiceTest {
     assertThat(ex.getMessage()).isEqualTo("Start form does not exist!");
 
     verify(formValidationService, never()).validateForm(anyString(),
-        any(FormDataValidationDto.class));
+        any(FormDataValidationDto.class), any());
     verify(stepsService, never()).put(anyString(), anyString(),
         any(FormDataDto.class));
     verify(stepsService, never()).delete(anyString(), anyString());
@@ -230,7 +231,7 @@ class ProcessDefinitionServiceTest {
         .isValid(false)
         .error(error)
         .build();
-    when(formValidationService.validateForm(eq(startFormKey), any()))
+    when(formValidationService.validateForm(eq(startFormKey), any(), isNull()))
         .thenReturn(formValidationResult);
 
     var userMetadata = UserMetadata.builder()
@@ -260,6 +261,7 @@ class ProcessDefinitionServiceTest {
     var processDefinitionKey = "processDefinitionKey";
     var startFormKey = "startFormKey";
     var processDefinition = ProcessDefinitionResponse.builder()
+        .id("process-definition-id")
         .key(processDefinitionKey)
         .formKey(startFormKey)
         .build();
@@ -267,7 +269,7 @@ class ProcessDefinitionServiceTest {
 
     when(processDefinitionRemoteService.getProcessDefinitionByKey(processDefinitionKey))
         .thenReturn(processDefinition);
-    when(formValidationService.validateForm(eq(startFormKey), any()))
+    when(formValidationService.validateForm(eq(startFormKey), any(), isNull()))
         .thenReturn(formValidationResult);
     var userMetadata = UserMetadata.builder()
         .accessToken("token")
@@ -283,8 +285,11 @@ class ProcessDefinitionServiceTest {
         () -> processDefinitionService.startProcessInstanceWithRequiredForm(processDefinitionKey,
             formDataDto, userMetadata));
     verify(processDefinitionRemoteService).getProcessDefinitionByKey(processDefinitionKey);
-    var formValidationDto = FormDataValidationDto.builder().data(formDataDto.getData()).build();
-    verify(formValidationService).validateForm(startFormKey, formValidationDto);
+    var formValidationDto = FormDataValidationDto.builder()
+        .data(formDataDto.getData())
+        .processInstanceId("process-definition-id")
+        .build();
+    verify(formValidationService).validateForm(eq(startFormKey), eq(formValidationDto), isNull());
     verify(stepsService).put(anyString(), eq(processDefinitionKey),
         any(ApplicationStepInfo.class));
     verify(processDefinitionRemoteService).startProcessInstance(anyString(), eq(processDefinitionKey));
@@ -384,5 +389,39 @@ class ProcessDefinitionServiceTest {
     var result = processDefinitionService.countProcessDefinitions(params);
 
     assertThat(result).isEqualTo(count);
+  }
+
+  @Test
+  void shouldReturnEmptyGroupsAndUngroupedWhenBothAreNull() {
+    var params = new GetProcessDefinitionsParams();
+    when(processDefinitionRemoteService.getProcessDefinitions(params)).thenReturn(List.of());
+    when(bpGroupConfigurationProperties.getGroups()).thenReturn(null);
+    when(bpGroupConfigurationProperties.getUngrouped()).thenReturn(null);
+
+    var result = processDefinitionService.getGroupedProcessDefinitions(params);
+
+    assertThat(result.getGroups()).isEmpty();
+    assertThat(result.getUngrouped()).isEmpty();
+  }
+
+  @Test
+  void shouldReturnEmptyGroupWhenGroupHasNullProcessDefinitions() {
+    var params = new GetProcessDefinitionsParams();
+    var processDefinition = ProcessDefinitionResponse.builder().key("key1").name("name1").build();
+
+    var groupedProcessDefinition = new GroupedProcessDefinition();
+    groupedProcessDefinition.setName("groupName");
+    groupedProcessDefinition.setProcessDefinitions(null);
+
+    when(processDefinitionRemoteService.getProcessDefinitions(params))
+        .thenReturn(List.of(processDefinition));
+    when(bpGroupConfigurationProperties.getGroups())
+        .thenReturn(new ArrayList<>(List.of(groupedProcessDefinition)));
+    when(bpGroupConfigurationProperties.getUngrouped()).thenReturn(null);
+
+    var result = processDefinitionService.getGroupedProcessDefinitions(params);
+
+    assertThat(result.getGroups()).isEmpty();
+    assertThat(result.getUngrouped()).containsExactly(processDefinition);
   }
 }

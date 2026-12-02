@@ -43,7 +43,7 @@ Contract.make {
                 processDefinitionId: "testProcessDefinitionId",
                 formKey: "testFormKey",
                 suspended: true,
-                esign: true,
+                eSign: true,
                 payment: false,
                 data: [var1: 123123],
                 formVariables: [fullName: "FullName"]

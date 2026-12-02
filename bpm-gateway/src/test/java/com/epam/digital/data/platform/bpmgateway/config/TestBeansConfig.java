@@ -16,18 +16,22 @@
 
 package com.epam.digital.data.platform.bpmgateway.config;
 
-import static org.mockito.Mockito.mock;
-
-import com.epam.digital.data.platform.bpmgateway.bphistory.audit.RestAuditEventsFacade;
+import com.epam.digital.data.platform.bpmgateway.audit.facade.RestAuditEventsFacade;
 import com.epam.digital.data.platform.bpmgateway.bphistory.mapper.HistoryProcessMapper;
 import com.epam.digital.data.platform.bpmgateway.bphistory.mapper.HistoryTaskMapper;
-import com.epam.digital.data.platform.bpmgateway.bphistory.service.TraceService;
+import com.epam.digital.data.platform.bpmgateway.audit.service.TraceService;
 import com.epam.digital.data.platform.bpmgateway.bphistory.util.RequestParamHelper;
+import com.epam.digital.data.platform.bpmgateway.service.ApplicationStepService;
+import com.epam.digital.data.platform.bpmgateway.service.DirectorEmployeeActivityService;
 import com.epam.digital.data.platform.starter.actuator.livenessprobe.LivenessStateHandler;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.mapstruct.factory.Mappers;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.mockito.Mockito.mock;
 
 @TestConfiguration
 public class TestBeansConfig {
@@ -58,12 +62,31 @@ public class TestBeansConfig {
   }
 
   @Bean
-  public ObjectMapper objectMapper() {
-    return new ObjectMapper();
+  public JsonMapper jsonMapper() {
+    return JsonMapper.builder().build();
   }
 
   @Bean
   public RequestParamHelper requestParamHelper() {
     return new RequestParamHelper();
+  }
+
+  @Bean
+  public ApplicationStepService applicationStepService() {
+    return mock(ApplicationStepService.class);
+  }
+
+  @Bean
+  public DirectorEmployeeActivityService directorEmployeeActivityService() {
+    return mock(DirectorEmployeeActivityService.class);
+  }
+
+  @Bean
+  public TaskScheduler taskScheduler() {
+    ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+    scheduler.setPoolSize(2);
+    scheduler.setThreadNamePrefix("test-task-scheduler-");
+    scheduler.initialize();
+    return scheduler;
   }
 }

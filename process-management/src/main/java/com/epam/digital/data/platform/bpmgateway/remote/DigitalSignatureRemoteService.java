@@ -16,12 +16,12 @@
 
 package com.epam.digital.data.platform.bpmgateway.remote;
 
+import com.epam.digital.data.platform.bpmgateway.exception.SignatureValidationException;
 import com.epam.digital.data.platform.dso.api.dto.Subject;
 import com.epam.digital.data.platform.storage.form.dto.FormDataDto;
-import com.epam.digital.data.platform.bpmgateway.exception.SignatureValidationException;
-import com.fasterxml.jackson.core.JsonProcessingException;
+import org.jspecify.annotations.NonNull;
+import tools.jackson.core.JacksonException;
 import java.util.Set;
-import org.springframework.lang.NonNull;
 
 /**
  * Service that used for verifying if digital signature corresponds to {@link FormDataDto form
@@ -39,7 +39,7 @@ public interface DigitalSignatureRemoteService {
    * Verify signed form data by officer
    *
    * @param formData object that contains form data itself and its signature
-   * @throws IllegalArgumentException     if there was a {@link JsonProcessingException} an
+   * @throws IllegalArgumentException     if there was a {@link JacksonException} an
    *                                      exception during form data serialization
    * @throws SignatureValidationException if signature isn't corresponds to form data
    */
@@ -52,7 +52,7 @@ public interface DigitalSignatureRemoteService {
    * @param signatureValidationPack set of allowed citizen subjects that should be verified (will be
    *                                verified individual subject if it's empty)
    * @param formData                object that contains form data itself and its signature
-   * @throws IllegalArgumentException     if there was a {@link JsonProcessingException} an
+   * @throws IllegalArgumentException     if there was a {@link JacksonException} an
    *                                      exception during form data serialization
    * @throws SignatureValidationException if signature isn't corresponds to form data
    */

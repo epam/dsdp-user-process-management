@@ -24,6 +24,7 @@ import lombok.Getter;
 @Getter
 public class UserMetadata {
 
+  private final String userName;
   private final String accessToken;
   private final List<Locale> preferredLanguages;
 }

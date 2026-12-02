@@ -16,17 +16,17 @@
 
 package com.epam.digital.data.platform.bpmgateway.remote;
 
-import com.epam.digital.data.platform.bpms.api.dto.DdmTaskDto;
-import com.epam.digital.data.platform.bpms.client.exception.TaskNotFoundException;
 import com.epam.digital.data.platform.bpmgateway.model.request.Pageable;
 import com.epam.digital.data.platform.bpmgateway.model.response.CompletedTaskResponse;
 import com.epam.digital.data.platform.bpmgateway.model.response.CountResponse;
 import com.epam.digital.data.platform.bpmgateway.model.response.UserTaskLightweightResponse;
 import com.epam.digital.data.platform.bpmgateway.model.response.UserTaskResponse;
 import com.epam.digital.data.platform.bpmgateway.model.response.UserTaskWithDataResponse;
+import com.epam.digital.data.platform.bpms.api.dto.DdmTaskDto;
+import com.epam.digital.data.platform.bpms.client.exception.TaskNotFoundException;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import java.util.List;
-import org.springframework.lang.NonNull;
-import org.springframework.lang.Nullable;
 
 /**
  * Service for {@link DdmTaskDto} entity. Contains methods for accessing user tasks.

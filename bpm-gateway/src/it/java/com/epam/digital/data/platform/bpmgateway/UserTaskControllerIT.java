@@ -24,7 +24,7 @@ import com.epam.digital.data.platform.bpmgateway.model.response.UserTaskWithData
 import com.epam.digital.data.platform.bpms.api.dto.DdmTaskDto;
 import com.epam.digital.data.platform.starter.errorhandling.dto.SystemErrorDto;
 import com.epam.digital.data.platform.starter.errorhandling.dto.ValidationErrorDto;
-import com.epam.digital.data.platform.storage.form.model.ApplicationStepInfo;
+import com.epam.digital.data.platform.model.ApplicationStepInfo;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -251,6 +251,7 @@ class UserTaskControllerIT extends BaseIT {
 
     mockGetForm();
     mockValidationValidFormData("{}", processInstanceId);
+    mockExternalContextPutStep();
 
     mockCompleteTask(200, "{\"id\":\"" + TASK_ID + "\","
         + "\"processInstanceId\":\"" + processInstanceId + "\","
@@ -272,7 +273,7 @@ class UserTaskControllerIT extends BaseIT {
         .rootProcessInstanceEnded(false)
         .variables(Map.of("var1", VariableValueResponse.builder().value("variableValue").build()))
         .build();
-    var actual = objectMapper.readValue(response, CompletedTaskResponse.class);
+    var actual = jsonMapper.readValue(response, CompletedTaskResponse.class);
     assertThat(actual).isEqualTo(expected);
   }
 
@@ -286,6 +287,7 @@ class UserTaskControllerIT extends BaseIT {
 
     mockGetForm();
     mockValidationValidFormData("{}", processInstanceId);
+    mockExternalContextPutStep();
 
     mockOfficerDigitalSignature(200, "{\"valid\":true}");
 
@@ -309,7 +311,7 @@ class UserTaskControllerIT extends BaseIT {
         .rootProcessInstanceEnded(true)
         .variables(Map.of("var1", VariableValueResponse.builder().value("variableValue").build()))
         .build();
-    var actual = objectMapper.readValue(response, CompletedTaskResponse.class);
+    var actual = jsonMapper.readValue(response, CompletedTaskResponse.class);
     assertThat(actual).isEqualTo(expected);
   }
 
@@ -371,7 +373,7 @@ class UserTaskControllerIT extends BaseIT {
         .rootProcessInstanceEnded(false)
         .variables(Map.of("var1", VariableValueResponse.builder().value("variableValue").build()))
         .build();
-    var actual = objectMapper.readValue(response, CompletedTaskResponse.class);
+    var actual = jsonMapper.readValue(response, CompletedTaskResponse.class);
     assertThat(actual).isEqualTo(expected);
   }
 
@@ -385,6 +387,7 @@ class UserTaskControllerIT extends BaseIT {
 
     mockGetForm();
     mockValidationValidFormData("{}", processInstanceId);
+    mockExternalContextPutStep();
 
     var requestBody = matchingJsonPath("$.allowedSubjects",
         equalToJson("[\"INDIVIDUAL\"]"));
@@ -410,7 +413,7 @@ class UserTaskControllerIT extends BaseIT {
         .rootProcessInstanceEnded(false)
         .variables(Map.of("var1", VariableValueResponse.builder().value("variableValue").build()))
         .build();
-    var actual = objectMapper.readValue(response, CompletedTaskResponse.class);
+    var actual = jsonMapper.readValue(response, CompletedTaskResponse.class);
     assertThat(actual).isEqualTo(expected);
   }
 
@@ -465,6 +468,7 @@ class UserTaskControllerIT extends BaseIT {
     mockGetExtendedTask(fileContent("/json/getSignableTaskWithFormVariablesResponse.json"));
     mockGetForm();
     mockValidationValidFormData("{}", "processInstanceId");
+    mockExternalContextPutStep();
 
     mockCompleteTask(422,
         "{\"details\":{\"errors\":[{\"message\":\"myMsg\",\"field\":\"variable\",\"value\":\"value\"}]}}");

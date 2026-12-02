@@ -16,7 +16,7 @@
 
 package com.epam.digital.data.platform.bpmgateway.model;
 
-import com.epam.digital.data.platform.storage.form.model.ApplicationStepInfo;
+import com.epam.digital.data.platform.model.ApplicationStepInfo;
 import java.util.List;
 
 public record ApplicationResponse(Application application) {
@@ -24,7 +24,9 @@ public record ApplicationResponse(Application application) {
   public record Application(
       String id,
       Status status,
-      List<Step> steps
+      List<Step> steps,
+      Long pollInitialDelay,
+      Long pollMaxDelay
   ) {
 
     public enum Status {

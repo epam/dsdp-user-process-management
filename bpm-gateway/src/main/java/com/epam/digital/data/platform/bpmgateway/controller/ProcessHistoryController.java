@@ -16,8 +16,8 @@
 
 package com.epam.digital.data.platform.bpmgateway.controller;
 
-import com.epam.digital.data.platform.bpmgateway.bphistory.annotation.AuditableController;
-import com.epam.digital.data.platform.bpmgateway.bphistory.annotation.HttpSecurityContext;
+import com.epam.digital.data.platform.bpmgateway.audit.annotation.AuditableController;
+import com.epam.digital.data.platform.bpmgateway.audit.model.AuditAction;
 import com.epam.digital.data.platform.bpmgateway.bphistory.mapper.HistoryProcessMapper;
 import com.epam.digital.data.platform.bpmgateway.bphistory.model.response.DetailedErrorResponse;
 import com.epam.digital.data.platform.bpmgateway.bphistory.model.response.HistoryProcessResponse;
@@ -25,7 +25,6 @@ import com.epam.digital.data.platform.bpmgateway.bphistory.model.response.Runtim
 import com.epam.digital.data.platform.bpmgateway.bphistory.service.HistoryProcessService;
 import com.epam.digital.data.platform.bpmgateway.bphistory.service.JwtInfoProvider;
 import com.epam.digital.data.platform.bpmgateway.bphistory.util.RequestParamHelper;
-import com.epam.digital.data.platform.model.core.dto.SecurityContext;
 import com.epam.digital.data.platform.starter.security.annotation.PreAuthorizeAnySystemRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -38,6 +37,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,6 +45,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @Tag(description = "Business processes history management Rest API", name = "process-history-service-api")
 @RestController
 @RequestMapping("/api/history/process-instances")
@@ -140,14 +141,13 @@ public class ProcessHistoryController {
           ),
       }
   )
-  @AuditableController
+  @AuditableController(action = AuditAction.READ_PROCESS_HISTORY_INSTANCES)
   @GetMapping
   public ResponseEntity<List<HistoryProcessResponse>> getProcesses(
       @RequestParam(defaultValue = "10") int limit,
       @RequestParam(defaultValue = "0") int offset,
-      @RequestParam(defaultValue = "desc(endTime)") String sort,
-      @HttpSecurityContext SecurityContext securityContext) {
-    var jwtClaims = jwtInfoProvider.getUserClaims(securityContext.getAccessToken());
+      @RequestParam(defaultValue = "desc(endTime)") String sort) {
+    var jwtClaims = jwtInfoProvider.getCurrentUserClaims();
     var page = requestParamHelper.getPageRequestSortedByStatusAndStartTime(limit, offset, sort);
 
     var foundProcesses = processService.getCompletedHistoryProcesses(
@@ -155,6 +155,7 @@ public class ProcessHistoryController {
     var responseBody = processMapper.toModelList(foundProcesses,
         jwtInfoProvider.getUserSystemRole(jwtClaims));
 
+    log.info("Retrieved {} history processes", responseBody.size());
     return ResponseEntity.ok(responseBody);
   }
 }

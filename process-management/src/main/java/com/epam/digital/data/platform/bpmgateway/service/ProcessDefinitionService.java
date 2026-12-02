@@ -22,8 +22,8 @@ import com.epam.digital.data.platform.starter.security.dto.JwtClaimsDto;
 import com.epam.digital.data.platform.starter.security.jwt.TokenParser;
 import com.epam.digital.data.platform.starter.validation.service.FormValidationService;
 import com.epam.digital.data.platform.storage.form.dto.FormDataDto;
-import com.epam.digital.data.platform.storage.form.model.ApplicationStepInfo;
-import com.epam.digital.data.platform.storage.form.service.ApplicationContextService;
+import com.epam.digital.data.platform.model.ApplicationStepInfo;
+import com.epam.digital.data.platform.storage.context.service.ApplicationContextService;
 import com.epam.digital.data.platform.bpmgateway.config.properties.BpGroupConfigurationProperties;
 import com.epam.digital.data.platform.bpmgateway.exception.StartFormException;
 import com.epam.digital.data.platform.bpmgateway.model.ProcessDefinitionGroup;
@@ -47,7 +47,6 @@ import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.compress.utils.Lists;
 import org.springframework.stereotype.Service;
 
 /**
@@ -177,7 +176,7 @@ public class ProcessDefinitionService {
     var languages = userMetadata.getPreferredLanguages();
     String language = null;
     if (languages != null && !languages.isEmpty()) {
-      language = languages.get(0).getLanguage();
+      language = languages.getFirst().getLanguage();
     }
     var form = ApplicationStepInfo.Form.builder()
         .data(formDataDto.getData())
@@ -242,7 +241,7 @@ public class ProcessDefinitionService {
       Map<String, ProcessDefinitionResponse> processDefinitions) {
     var ungrouped = bpGroupConfigurationProperties.getUngrouped();
     if (Objects.isNull(ungrouped)) {
-      return Lists.newArrayList();
+      return new ArrayList<>();
     }
     return getProcessDefinitionsDefinedInFile(ungrouped, processDefinitions);
   }
@@ -251,12 +250,12 @@ public class ProcessDefinitionService {
       Map<String, ProcessDefinitionResponse> processDefinitions) {
     var groups = bpGroupConfigurationProperties.getGroups();
     if (Objects.isNull(groups)) {
-      return Lists.newArrayList();
+      return new ArrayList<>();
     }
     var groupsResponse = new ArrayList<ProcessDefinitionGroup>();
     groups.forEach(groupedProcessDefinition -> {
       var definitionKeys = Optional.ofNullable(groupedProcessDefinition.getProcessDefinitions())
-          .orElse(Lists.newArrayList());
+          .orElse(new ArrayList<>());
       var groupedResponse = getProcessDefinitionsDefinedInFile(definitionKeys, processDefinitions);
       if (!groupedResponse.isEmpty()) {
         var processDefinitionGroup = new ProcessDefinitionGroup();
@@ -302,7 +301,7 @@ public class ProcessDefinitionService {
             .build();
     var formValidationResponseDto = formValidationService.validateForm(
         processDefinition.getFormKey(),
-        formValidationDto);
+        formValidationDto, null);
     if (!formValidationResponseDto.isValid()) {
       log.warn("Start form data did not pass validation, form key: {}",
           processDefinition.getFormKey());

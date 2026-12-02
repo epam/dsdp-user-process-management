@@ -16,25 +16,17 @@
 
 package com.epam.digital.data.platform.bpmgateway.exception.handler;
 
-import static org.hamcrest.Matchers.is;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import com.epam.digital.data.platform.bpmgateway.bphistory.audit.RestAuditEventsFacade;
-import com.epam.digital.data.platform.bpmgateway.controller.ProcessHistoryController;
-import com.epam.digital.data.platform.bpmgateway.controller.TaskHistoryController;
+import com.epam.digital.data.platform.bpmgateway.audit.facade.RestAuditEventsFacade;
+import com.epam.digital.data.platform.bpmgateway.bphistory.exception.ApplicationNotFoundException;
 import com.epam.digital.data.platform.bpmgateway.bphistory.exception.SortParamWrongFormatException;
 import com.epam.digital.data.platform.bpmgateway.bphistory.service.HistoryProcessService;
 import com.epam.digital.data.platform.bpmgateway.bphistory.service.HistoryTaskService;
 import com.epam.digital.data.platform.bpmgateway.bphistory.service.JwtInfoProvider;
-import com.epam.digital.data.platform.bpmgateway.bphistory.service.TraceService;
-import com.epam.digital.data.platform.bpmgateway.bphistory.util.ResponseCode;
+import com.epam.digital.data.platform.bpmgateway.audit.service.TraceService;
 import com.epam.digital.data.platform.bpmgateway.config.TestBeansConfig;
+import com.epam.digital.data.platform.bpmgateway.controller.ProcessHistoryController;
+import com.epam.digital.data.platform.bpmgateway.controller.TaskHistoryController;
+import com.epam.digital.data.platform.starter.errorhandling.exception.ResponseCode;
 import com.epam.digital.data.platform.starter.security.PermitAllWebSecurityConfig;
 import com.epam.digital.data.platform.starter.security.dto.JwtClaimsDto;
 import com.epam.digital.data.platform.starter.security.exception.JwtParsingException;
@@ -44,15 +36,24 @@ import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest
 @ContextConfiguration(classes = {
@@ -72,21 +73,21 @@ class ApplicationExceptionHandlerTest extends ResponseEntityExceptionHandler {
 
   @Autowired
   private MockMvc mockMvc;
-  @MockBean
+  @MockitoBean
   private HistoryTaskService taskService;
-  @MockBean
+  @MockitoBean
   private HistoryProcessService historyProcessService;
-  @MockBean
+  @MockitoBean
   private RestAuditEventsFacade restAuditEventsFacade;
-  @MockBean
+  @MockitoBean
   private TraceService traceService;
-  @MockBean
+  @MockitoBean
   private JwtInfoProvider jwtInfoProvider;
 
   @BeforeEach
   void beforeEach() {
     when(traceService.getRequestId()).thenReturn(TRACE_ID);
-    when(jwtInfoProvider.getUserClaims(null)).thenReturn(new JwtClaimsDto());
+    when(jwtInfoProvider.getCurrentUserClaims()).thenReturn(new JwtClaimsDto());
   }
 
   @Test
@@ -144,6 +145,22 @@ class ApplicationExceptionHandlerTest extends ResponseEntityExceptionHandler {
             jsonPath("$.traceId").value(is(TRACE_ID)),
             jsonPath("$.code").value(is(ResponseCode.BAD_REQUEST))
         );
+  }
+
+  @Test
+  void shouldReturn404WithMessageKeyWhenApplicationNotFoundException() throws Exception {
+    when(historyProcessService.getCompletedHistoryProcesses(any(), any()))
+        .thenThrow(new ApplicationNotFoundException("app-1"));
+
+    mockMvc
+        .perform(get("/api/history/process-instances"))
+        .andExpectAll(
+            status().isNotFound(),
+            jsonPath("$.traceId").value(is(TRACE_ID)),
+            jsonPath("$.code").value(is(ResponseCode.NOT_FOUND)),
+            jsonPath("$.messageKey").value(is("user-task.not-exists")),
+            jsonPath("$.messageParameters.userTaskId").value(is("app-1")),
+            jsonPath("$.message").value(is("Application with id 'app-1' not found")));
   }
 
   @Test

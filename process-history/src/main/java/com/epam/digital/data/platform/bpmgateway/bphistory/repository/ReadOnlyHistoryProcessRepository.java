@@ -18,6 +18,7 @@ package com.epam.digital.data.platform.bpmgateway.bphistory.repository;
 
 import com.epam.digital.data.platform.bpmgateway.bphistory.repository.entity.ReadOnlyBpmHistoryProcess;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.ListPagingAndSortingRepository;
@@ -33,4 +34,9 @@ public interface ReadOnlyHistoryProcessRepository extends
   List<ReadOnlyBpmHistoryProcess> findAllByProcessInstanceIdIn(Set<String> processInstanceIdIn);
 
   long countByStartUserIdAndStateIn(String startUserId, Set<String> stateIn);
+
+  Optional<ReadOnlyBpmHistoryProcess> findFirstByProcessInstanceIdAndStartUserId(String processInstanceId,
+                                                                                 String startUserId);
+
+  boolean existsByProcessInstanceIdAndStartUserId(String processInstanceId, String startUserId);
 }

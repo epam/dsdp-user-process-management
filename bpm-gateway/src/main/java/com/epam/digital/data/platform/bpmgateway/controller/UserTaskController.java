@@ -16,6 +16,8 @@
 
 package com.epam.digital.data.platform.bpmgateway.controller;
 
+import com.epam.digital.data.platform.bpmgateway.audit.annotation.AuditableController;
+import com.epam.digital.data.platform.bpmgateway.audit.model.AuditAction;
 import com.epam.digital.data.platform.bpmgateway.controller.swagger.PageableAsQueryParam;
 import com.epam.digital.data.platform.bpmgateway.mapper.RestControllerMapper;
 import com.epam.digital.data.platform.bpmgateway.model.request.Pageable;
@@ -39,8 +41,8 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -54,7 +56,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.List;
 
+@Slf4j
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/user-task-management/api")
@@ -115,7 +119,9 @@ public class UserTaskController {
   @PageableAsQueryParam
   public List<UserTaskResponse> getTasks(@RequestParam(required = false) String processInstanceId,
       @Parameter(hidden = true) Pageable pageable, Authentication authentication) {
-    return userTaskManagementService.getTasks(processInstanceId, pageable, authentication);
+    var result = userTaskManagementService.getTasks(processInstanceId, pageable, authentication);
+    log.info("Retrieved {} tasks for process instance: {}", result.size(), processInstanceId);
+    return result;
   }
 
   @GetMapping("/task/lightweight")
@@ -163,8 +169,10 @@ public class UserTaskController {
   public List<UserTaskLightweightResponse> getLightweightTasks(
       @RequestParam(required = false) String rootProcessInstanceId,
       @Parameter(hidden = true) Pageable pageable, Authentication authentication) {
-    return userTaskManagementService.getLightweightTasks(rootProcessInstanceId, pageable,
+    var result = userTaskManagementService.getLightweightTasks(rootProcessInstanceId, pageable,
         authentication);
+    log.info("Retrieved {} lightweight tasks for root process instance: {}", result.size(), rootProcessInstanceId);
+    return result;
   }
 
   @GetMapping("/task/{id}")
@@ -205,7 +213,7 @@ public class UserTaskController {
                                   "myField": "myValue",
                                   "submit": true
                               },
-                              "esign": true,
+                              "eSign": true,
                               "payment": false
                           }""")
                   })),
@@ -227,7 +235,9 @@ public class UserTaskController {
       })
   public UserTaskWithDataResponse getTaskById(@PathVariable("id") String taskId,
       Authentication authentication) {
-    return userTaskManagementService.getTaskById(taskId, authentication);
+    var result = userTaskManagementService.getTaskById(taskId, authentication);
+    log.info("Task retrieved: id={}, name={}, assignee={}, formKey={}", result.getId(), result.getName(), result.getAssignee(), result.getFormKey());
+    return result;
   }
 
   @GetMapping("/task/count")
@@ -260,9 +270,12 @@ public class UserTaskController {
           )
       })
   public CountResponse countTasks(Authentication authentication) {
-    return userTaskManagementService.countTasks(authentication);
+    var result = userTaskManagementService.countTasks(authentication);
+    log.info("Tasks count: {}", result.getCount());
+    return result;
   }
 
+  @AuditableController(action = AuditAction.COMPLETE_USER_TASK)
   @PostMapping("/task/{id}/complete")
   @ResponseStatus(HttpStatus.OK)
   @Operation(summary = "Complete task by id",
@@ -351,9 +364,13 @@ public class UserTaskController {
   public CompletedTaskResponse completeTaskById(@PathVariable("id") String taskId,
       @RequestBody FormDataDto formDataDto, @RequestHeader HttpHeaders httpHeaders) {
     var userMetadata = mapper.toUserMetadata(httpHeaders);
-    return userTaskManagementService.completeTaskById(taskId, formDataDto, userMetadata);
+    var result = userTaskManagementService.completeTaskById(taskId, formDataDto, userMetadata);
+    log.info("Task completed: id={}, processInstanceId={}, rootProcessInstanceEnded={}",
+        result.getId(), result.getProcessInstanceId(), result.isRootProcessInstanceEnded());
+    return result;
   }
 
+  @AuditableController(action = AuditAction.SIGN_OFFICER_FORM)
   @PreAuthorizeOfficer
   @PostMapping("/officer/task/{id}/sign-form")
   @ResponseStatus(HttpStatus.OK)
@@ -431,9 +448,13 @@ public class UserTaskController {
   public CompletedTaskResponse singOfficerForm(@PathVariable("id") String taskId,
       @RequestBody FormDataDto formDataDto, @RequestHeader HttpHeaders httpHeaders) {
     var userMetadata = mapper.toUserMetadata(httpHeaders);
-    return userTaskManagementService.signOfficerForm(taskId, formDataDto, userMetadata);
+    var result = userTaskManagementService.signOfficerForm(taskId, formDataDto, userMetadata);
+    log.info("Officer form signed for task: id={}, processInstanceId={}, rootProcessInstanceEnded={}",
+        result.getId(), result.getProcessInstanceId(), result.isRootProcessInstanceEnded());
+    return result;
   }
 
+  @AuditableController(action = AuditAction.SIGN_CITIZEN_FORM)
   @PreAuthorizeCitizen
   @PostMapping("/citizen/task/{id}/sign-form")
   @ResponseStatus(HttpStatus.OK)
@@ -513,9 +534,13 @@ public class UserTaskController {
       @PathVariable("id") String taskId, @RequestBody FormDataDto formDataDto,
       @RequestHeader HttpHeaders httpHeaders) {
     var userMetadata = mapper.toUserMetadata(httpHeaders);
-    return userTaskManagementService.signCitizenForm(taskId, formDataDto, userMetadata);
+    var result = userTaskManagementService.signCitizenForm(taskId, formDataDto, userMetadata);
+    log.info("Citizen form signed for task: id={}, processInstanceId={}, rootProcessInstanceEnded={}",
+        result.getId(), result.getProcessInstanceId(), result.isRootProcessInstanceEnded());
+    return result;
   }
 
+  @AuditableController(action = AuditAction.CLAIM_USER_TASK)
   @Operation(summary = "Claim task by id",
       description = """
           ### Endpoint purpose:
@@ -550,6 +575,7 @@ public class UserTaskController {
     userTaskManagementService.claimTaskById(taskId, authentication);
   }
 
+  @AuditableController(action = AuditAction.SAVE_FORM_DATA)
   @ResponseStatus(HttpStatus.OK)
   @Operation(summary = "Save form data",
       description = """

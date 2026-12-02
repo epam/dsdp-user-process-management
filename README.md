@@ -14,6 +14,14 @@
 * business-process-management service is configured and running;
 * form-submission-validation service is configured and running.
 
+#### Deploying document reference validation
+
+1. Deploy form-submission-validation with the updated response contract and wait for its rollout to finish.
+2. Verify that a successful `POST /api/form-submissions/{formKey}/validate` returns a `documentReferences` array. A form without attachments should return an empty array.
+3. Deploy the updated user-process-management. If rolling back both services, roll back user-process-management first.
+
+This order enables document checks as soon as the updated consumer starts. The consumer skips document checks when the validator response omits the array.
+
 #### Run application:
 
 * `java -jar <file-name>.jar`
@@ -22,7 +30,7 @@
 
 #### Prerequisites
 
-1. Installed [Java OpenJDK 17](https://openjdk.org/install/), [Maven](https://maven.apache.org/)
+1. Installed [Java OpenJDK 21](https://openjdk.org/install/), [Maven](https://maven.apache.org/)
    and [Docker](https://www.docker.com/).
 2. Maven is configured to use Nexus repository with all needed dependencies.
 
@@ -36,7 +44,7 @@
    add wiremock container configuration to docker-compose.yml file, example:
    ```shell
    business-process-management-mock:
-   image: holomekc/wiremock-gui:3.3.1.5
+   image: holomekc/wiremock-gui:3.13.98
    container_name: business-process-management-mock
    ports:
    - "8300:8080"
@@ -56,7 +64,7 @@
 
 #### Prerequisites
 
-1. Installed [Java OpenJDK 17](https://openjdk.org/install/), [Maven](https://maven.apache.org/)
+1. Installed [Java OpenJDK 21](https://openjdk.org/install/), [Maven](https://maven.apache.org/)
    and [Minikube](https://minikube.sigs.k8s.io/docs/).
 2. Maven is configured to use Nexus repository with all needed dependencies.
 3. On the running minikube cluster installed:
@@ -91,7 +99,7 @@ kubectl apply -f ./minikube-local/form-submission-validation-mock.yml
     ```
 2. Copy the application jar file to root project directory
    ```shell
-   mkdir -p target && cp bpm-gateway/target/bpm-gateway-0.1.0-SNAPSHOT.jar target/
+   mkdir -p target && cp bpm-gateway/target/bpm-gateway-1.0.0-SNAPSHOT.jar target/
    ```
 3. Build Docker image:
    ```shell

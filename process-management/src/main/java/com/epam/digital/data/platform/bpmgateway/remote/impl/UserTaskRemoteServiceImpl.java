@@ -16,13 +16,6 @@
 
 package com.epam.digital.data.platform.bpmgateway.remote.impl;
 
-import com.epam.digital.data.platform.bpms.api.dto.DdmClaimTaskQueryDto;
-import com.epam.digital.data.platform.bpms.api.dto.DdmCompleteTaskDto;
-import com.epam.digital.data.platform.bpms.api.dto.DdmTaskCountQueryDto;
-import com.epam.digital.data.platform.bpms.api.dto.DdmTaskQueryDto;
-import com.epam.digital.data.platform.bpms.api.dto.PaginationQueryDto;
-import com.epam.digital.data.platform.bpms.api.dto.SortingDto;
-import com.epam.digital.data.platform.bpms.client.TaskRestClient;
 import com.epam.digital.data.platform.bpmgateway.mapper.UserTaskDtoMapper;
 import com.epam.digital.data.platform.bpmgateway.model.request.Pageable;
 import com.epam.digital.data.platform.bpmgateway.model.response.CompletedTaskResponse;
@@ -31,12 +24,19 @@ import com.epam.digital.data.platform.bpmgateway.model.response.UserTaskLightwei
 import com.epam.digital.data.platform.bpmgateway.model.response.UserTaskResponse;
 import com.epam.digital.data.platform.bpmgateway.model.response.UserTaskWithDataResponse;
 import com.epam.digital.data.platform.bpmgateway.remote.UserTaskRemoteService;
-import java.util.List;
+import com.epam.digital.data.platform.bpms.api.dto.DdmClaimTaskQueryDto;
+import com.epam.digital.data.platform.bpms.api.dto.DdmCompleteTaskDto;
+import com.epam.digital.data.platform.bpms.api.dto.DdmTaskCountQueryDto;
+import com.epam.digital.data.platform.bpms.api.dto.DdmTaskQueryDto;
+import com.epam.digital.data.platform.bpms.api.dto.PaginationQueryDto;
+import com.epam.digital.data.platform.bpms.api.dto.SortingDto;
+import com.epam.digital.data.platform.bpms.client.TaskRestClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.lang.NonNull;
-import org.springframework.lang.Nullable;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
+import java.util.List;
 
 @Slf4j
 @Service
@@ -71,7 +71,7 @@ public class UserTaskRemoteServiceImpl implements UserTaskRemoteService {
   @Override
   @NonNull
   public List<UserTaskLightweightResponse> getLightweightUserTasks(String rootProcessInstanceId,
-      String assignee, Pageable page) {
+      @NonNull String assignee, @NonNull Pageable page) {
     log.debug("Getting assigned to current user or unassigned lightweight user tasks of "
         + "root process instance {}. Paging and sorting params - {}", rootProcessInstanceId, page);
 
@@ -136,7 +136,8 @@ public class UserTaskRemoteServiceImpl implements UserTaskRemoteService {
   public CompletedTaskResponse completeTaskById(@NonNull String taskId) {
     log.debug("Completing task with id {}", taskId);
 
-    var result = taskRestClient.completeTaskById(taskId, DdmCompleteTaskDto.builder().build());
+    var result = taskRestClient.completeTaskById(taskId,
+        DdmCompleteTaskDto.builder().withVariablesInReturn(true).build());
 
     log.debug("Task with id {} was completed", taskId);
     return userTaskDtoMapper.toCompletedTaskResponse(result);

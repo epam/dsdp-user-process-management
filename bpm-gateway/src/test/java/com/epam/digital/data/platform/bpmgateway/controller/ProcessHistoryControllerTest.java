@@ -44,7 +44,7 @@ class ProcessHistoryControllerTest extends BaseHistoryControllerTest {
     var response = List.of(task);
 
     when(taskService.getHistoryTasks(any(), any())).thenReturn(response);
-    when(jwtInfoProvider.getUserClaims(null)).thenReturn(new JwtClaimsDto());
+    when(jwtInfoProvider.getCurrentUserClaims()).thenReturn(new JwtClaimsDto());
 
     mockMvc
         .perform(get(BASE_URL + "/tasks"))
@@ -63,7 +63,7 @@ class ProcessHistoryControllerTest extends BaseHistoryControllerTest {
     var response = List.of(process);
 
     when(processService.getCompletedHistoryProcesses(any(), any())).thenReturn(response);
-    when(jwtInfoProvider.getUserClaims(null)).thenReturn(new JwtClaimsDto());
+    when(jwtInfoProvider.getCurrentUserClaims()).thenReturn(new JwtClaimsDto());
 
     mockMvc
         .perform(get(BASE_URL + "/process-instances"))

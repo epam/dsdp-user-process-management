@@ -16,31 +16,31 @@
 
 package com.epam.digital.data.platform.bpmgateway.controller.config;
 
-import com.epam.digital.data.platform.bpmgateway.bphistory.audit.RestAuditEventsFacade;
-import com.epam.digital.data.platform.bpmgateway.bphistory.service.TraceService;
+import com.epam.digital.data.platform.bpmgateway.audit.facade.RestAuditEventsFacade;
+import com.epam.digital.data.platform.bpmgateway.audit.service.TraceService;
 import com.epam.digital.data.platform.bpmgateway.config.GeneralConfig;
 import com.epam.digital.data.platform.bpmgateway.exception.handler.ApplicationExceptionHandler;
 import com.epam.digital.data.platform.starter.errorhandling.BaseRestExceptionHandler;
+import org.jspecify.annotations.NonNull;
 import org.mockito.Mockito;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
-import org.springframework.lang.NonNull;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.test.web.servlet.setup.ConfigurableMockMvcBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcConfigurer;
 import org.springframework.test.web.servlet.setup.StandaloneMockMvcBuilder;
+import tools.jackson.databind.json.JsonMapper;
 
 public class CustomMockMvcConfigurer implements MockMvcConfigurer {
 
   @Override
   public void afterConfigurerAdded(@NonNull ConfigurableMockMvcBuilder<?> builder) {
-    var jacksonBuilder = Jackson2ObjectMapperBuilder.json();
-    new GeneralConfig().jackson2ObjectMapperBuilderCustomizer().customize(jacksonBuilder);
+    var jsonMapperBuilder = JsonMapper.builder();
+    new GeneralConfig().jacksonObjectMapperBuilderCustomizer().customize(jsonMapperBuilder);
 
     var restAuditFacade = Mockito.mock(RestAuditEventsFacade.class);
     var traceService = Mockito.mock(TraceService.class);
 
     ((StandaloneMockMvcBuilder) builder)
-        .setMessageConverters(new MappingJackson2HttpMessageConverter(jacksonBuilder.build()))
+        .setMessageConverters(new JacksonJsonHttpMessageConverter(jsonMapperBuilder.build()))
         .setControllerAdvice(new ApplicationExceptionHandler(restAuditFacade, traceService), new BaseRestExceptionHandler());
   }
 }

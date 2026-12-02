@@ -16,7 +16,6 @@
 
 package com.epam.digital.data.platform.bpmgateway.controller;
 
-import com.epam.digital.data.platform.bpmgateway.bphistory.annotation.HttpSecurityContext;
 import com.epam.digital.data.platform.bpmgateway.bphistory.mapper.HistoryProcessMapper;
 import com.epam.digital.data.platform.bpmgateway.bphistory.model.response.CountResponse;
 import com.epam.digital.data.platform.bpmgateway.bphistory.model.response.DetailedErrorResponse;
@@ -24,7 +23,6 @@ import com.epam.digital.data.platform.bpmgateway.bphistory.model.response.Runtim
 import com.epam.digital.data.platform.bpmgateway.bphistory.service.HistoryProcessService;
 import com.epam.digital.data.platform.bpmgateway.bphistory.service.JwtInfoProvider;
 import com.epam.digital.data.platform.bpmgateway.bphistory.util.RequestParamHelper;
-import com.epam.digital.data.platform.model.core.dto.SecurityContext;
 import com.epam.digital.data.platform.starter.security.annotation.PreAuthorizeAnySystemRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -37,6 +35,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,6 +43,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @Tag(description = "Business processes history management at runtime Rest API", name = "process-history-service-runtime-api")
 @RestController
 @RequestMapping("/api/runtime/process-instances")
@@ -141,9 +141,8 @@ public class ProcessRuntimeController {
   public ResponseEntity<List<RuntimeProcessResponse>> getProcesses(
       @RequestParam(defaultValue = "10") int limit,
       @RequestParam(defaultValue = "0") int offset,
-      @RequestParam(defaultValue = "desc(endTime)") String sort,
-      @HttpSecurityContext SecurityContext securityContext) {
-    var jwtClaims = jwtInfoProvider.getUserClaims(securityContext.getAccessToken());
+      @RequestParam(defaultValue = "desc(endTime)") String sort) {
+    var jwtClaims = jwtInfoProvider.getCurrentUserClaims();
     var page = requestParamHelper.getPageRequestSortedByStatusAndStartTime(limit, offset, sort);
 
     var foundProcesses = service.getUncompletedHistoryProcesses(
@@ -151,6 +150,7 @@ public class ProcessRuntimeController {
     var responseBody = mapper.toRuntimeModelList(foundProcesses,
         jwtInfoProvider.getUserSystemRole(jwtClaims));
 
+    log.info("Retrieved {} runtime processes", responseBody.size());
     return ResponseEntity.ok(responseBody);
   }
 
@@ -199,11 +199,12 @@ public class ProcessRuntimeController {
       }
   )
   @GetMapping("/count")
-  public ResponseEntity<CountResponse> count(@HttpSecurityContext SecurityContext securityContext) {
-    var jwtClaims = jwtInfoProvider.getUserClaims(securityContext.getAccessToken());
+  public ResponseEntity<CountResponse> count() {
+    var jwtClaims = jwtInfoProvider.getCurrentUserClaims();
 
     var count = service.countUncompletedHistoryProcesses(jwtClaims.getPreferredUsername());
 
+    log.info("Runtime processes count: {}", count);
     return ResponseEntity.ok(CountResponse.builder().count(count).build());
   }
 }

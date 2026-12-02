@@ -1,11 +1,19 @@
 bpms:
   url: http://localhost:8090
 
-dso:
-  url: http://localhost:8094
-
+digital-document-service:
+  url: http://localhost:8095
 digital-signature-service:
   url: http://localhost:8095
+
+bp-settings-service:
+  url: http://localhost:8096
+
+delegation:
+  claim-paths:
+    organization-id: /mock/organizationId
+    legal-representative: /mock/legalRepresentative
+    has-stamp: /mock/hasStamp
 
 platform:
   security:
@@ -64,6 +72,17 @@ token:
   cyI6WyJjaXRpemVuIl0sIm5hbWUiOiJ0ZXN0dXNlciB0ZXN0dXNlciIsInByZWZlcnJlZF91c2VybmFtZSI6InRlc3R1c2VyI\
   iwiZ2l2ZW5fbmFtZSI6InRlc3R1c2VyIiwiZmFtaWx5X25hbWUiOiJ0ZXN0dXNlciIsImVtYWlsIjoidGVzdHVzZXJAdGVzdH\
   VzZXIuY29tIn0.BmX7HJPwoY5LF1srPXTsvcnJ4LbqbJm4RyqXjsMXSN0"
+  value-with-role-legal-representative: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI3MDA0ZWJkZS\
+  02OGNmLTRlMjUtYmI3Ni1iMTY0MmEzODE0ZTUiLCJleHAiOjI2MTE5MjI2MTEsIm5iZiI6MCwiaWF0IjoxNjE4MzE2NDI1LCJpc3MiOi\
+  JodHRwczovL2tleWNsb2FrLWVkcC1zZWN1cml0eS5hcHBzLmNpY2QubWR0dS1kZG0ucHJvamVjdHMuZXBhbS5jb20vYXV0aC9yZWFsbX\
+  MvdGVzdC1yZWFsbSIsImF1ZCI6ImFjY291bnQiLCJ0eXAiOiJCZWFyZXIiLCJhenAiOiJvZmZpY2VyLXBvcnRhbCIsImF1dGhfdGltZS\
+  I6MCwic2Vzc2lvbl9zdGF0ZSI6ImRmZTY1NWIwLTcwNTEtNDQ2My04NGQ0LTk2NThkOTIwN2VhMyIsImFjciI6IjEiLCJyZWFsbV9hY2\
+  Nlc3MiOnsicm9sZXMiOlsib2ZmaWNlciIsIm9mZmxpbmVfYWNjZXNzIiwidW1hX2F1dGhvcml6YXRpb24iXX0sInJlc291cmNlX2FjY2\
+  VzcyI6eyJvZmZpY2VyLXBvcnRhbCI6eyJyb2xlcyI6WyJvZmZpY2VyIl19LCJhY2NvdW50Ijp7InJvbGVzIjpbIm1hbmFnZS1hY2NvdW\
+  50Il19fSwic2NvcGUiOiJlbWFpbCBwcm9maWxlIiwicmVhbG1Sb2xlcyI6WyJvZmZpY2VyIl0sImVtYWlsX3ZlcmlmaWVkIjpmYWxzZS\
+  wicm9sZXMiOlsib2ZmaWNlciJdLCJuYW1lIjoidGVzdHVzZXIgdGVzdHVzZXIiLCJwcmVmZXJyZWRfdXNlcm5hbWUiOiJ0ZXN0dXNlci\
+  IsImdpdmVuX25hbWUiOiJ0ZXN0dXNlciIsImZhbWlseV9uYW1lIjoidGVzdHVzZXIiLCJlbWFpbCI6InRlc3R1c2VyQHRlc3R1c2VyLm\
+  NvbSIsIm1vY2siOnsibGVnYWxSZXByZXNlbnRhdGl2ZSI6dHJ1ZX19.SO3-Ac7UAFMAzq_h8qbGewnIWYkhJWqNWiQDIKjrAHs"
   value-without-role: "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI2MWFjMDZmOC1lNDZiLTRiM2MtOTE5Ny1lODM3Yzk1ZjE\
   4NDkiLCJyZXNvdXJjZV9hY2Nlc3MiOnsiYWNjb3VudCI6eyJyb2xlcyI6W119fSwiZW1haWxfdmVyaWZpZWQiOnRydWUsImlz\
   cyI6Imh0dHBzOi8va2V5Y2xvYWstZWRwLXNlY3VyaXR5LmFwcHMuY2ljZC5tZHR1LWRkbS5wcm9qZWN0cy5lcGFtLmNvbS9hd\
@@ -104,18 +123,22 @@ spring:
     hibernate:
       ddl-auto: update
 
+logging:
+  config: classpath:log4j2-local-console.xml
+
 audit:
   kafka:
     bootstrap: localhost:9092
     topic: audit-events
-    schema-registry-url: http://localhost:8081
+    schema-registry:
+      url: http://localhost:8081
     ssl:
       enabled: false
 
 management:
   endpoint:
     health:
-      enabled: false
+      access: none
   health:
     kafka:
-      enabled: false
+      access: none

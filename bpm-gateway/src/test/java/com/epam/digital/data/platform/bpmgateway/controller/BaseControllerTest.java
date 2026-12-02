@@ -43,6 +43,7 @@ import com.epam.digital.data.platform.starter.errorhandling.dto.SystemErrorDto;
 import com.epam.digital.data.platform.storage.form.dto.FormDataDto;
 import com.google.common.collect.ImmutableMap;
 import io.restassured.module.mockmvc.RestAssuredMockMvc;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -50,6 +51,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mapstruct.factory.Mappers;
@@ -58,6 +60,7 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.MDC;
+import org.springframework.security.core.Authentication;
 
 @ExtendWith(MockitoExtension.class)
 public abstract class BaseControllerTest {
@@ -173,7 +176,7 @@ public abstract class BaseControllerTest {
         "testFormKey", true, false, true,
         ImmutableMap.of("fullName", "FullName"), Set.of(), ImmutableMap.of("var1", 123123));
 
-    lenient().when(userTaskManagementService.getTaskById(eq("testId"), any())).thenReturn(taskById);
+    lenient().when(userTaskManagementService.getTaskById("testId", (Authentication) null)).thenReturn(taskById);
   }
 
   void mockGetTasks() {
@@ -237,7 +240,7 @@ public abstract class BaseControllerTest {
                 new TaskNotFoundException(
                     SystemErrorDto.builder()
                         .traceId("traceId")
-                        .code("code404")
+                        .code("NOT_FOUND")
                         .message("404 message")
                         .messageKey(
                             UserTaskManagementMessage.USER_TASK_NOT_EXISTS_OR_COMPLETED.getMessageKey())
@@ -253,7 +256,7 @@ public abstract class BaseControllerTest {
             new InternalServerErrorException(
                 SystemErrorDto.builder()
                     .traceId("traceId")
-                    .code("code500")
+                    .code("RUNTIME_ERROR")
                     .message("500 message")
                     .messageKey("500 messageKey")
                     .build()))

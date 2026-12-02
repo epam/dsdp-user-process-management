@@ -16,27 +16,33 @@
 
 package com.epam.digital.data.platform.bpmgateway.config;
 
-import java.time.format.DateTimeFormatter;
-
-import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
+import com.epam.digital.data.platform.settings.client.BpSettingsClient;
+import com.epam.digital.data.platform.bpmgateway.client.DigitalSignatureServiceClient;
+import com.epam.digital.data.platform.bpms.client.config.FeignConfig;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.http.converter.autoconfigure.ClientHttpMessageConvertersCustomizer;
+import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.cloud.openfeign.EnableFeignClients;
+import org.springframework.cloud.openfeign.support.FeignHttpMessageConverters;
+import org.springframework.cloud.openfeign.support.HttpMessageConverterCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.Import;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ext.javatime.deser.LocalDateDeserializer;
+import tools.jackson.databind.ext.javatime.deser.LocalDateTimeDeserializer;
+import tools.jackson.databind.ext.javatime.ser.LocalDateSerializer;
+import tools.jackson.databind.ext.javatime.ser.LocalDateTimeSerializer;
+import tools.jackson.databind.module.SimpleModule;
+import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
-import com.epam.digital.data.platform.bpmgateway.client.DigitalSignatureServiceClient;
-import com.epam.digital.data.platform.bpms.client.config.FeignConfig;
-import com.epam.digital.data.platform.dso.client.DigitalSignatureRestClient;
-import com.epam.digital.data.platform.storage.form.factory.StorageServiceFactory;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateDeserializer;
-import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
-import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateSerializer;
-import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
-
-import feign.Client;
-import feign.okhttp.OkHttpClient;
 
 /**
  * The class represents a holder for beans of the general configuration. Each method produces a bean
@@ -46,31 +52,55 @@ import feign.okhttp.OkHttpClient;
 @Configuration
 @EnableAspectJAutoProxy
 @EnableFeignClients(clients = {
-    DigitalSignatureRestClient.class,
-    DigitalSignatureServiceClient.class
+    DigitalSignatureServiceClient.class,
+    BpSettingsClient.class
 })
 @Import(FeignConfig.class)
 public class GeneralConfig {
 
   private static final String DATE_FORMAT = "yyyy-MM-dd";
   private static final String DATE_TIME_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'";
+  private static final String DATE_TIME_DESERIALIZE_FORMAT = "yyyy-MM-dd'T'HH:mm:ss[.SSS]['Z']";
 
   @Bean
-  public Jackson2ObjectMapperBuilderCustomizer jackson2ObjectMapperBuilderCustomizer() {
-    return builder -> builder.simpleDateFormat(DATE_TIME_FORMAT)
-        .serializers(new LocalDateSerializer(DateTimeFormatter.ofPattern(DATE_FORMAT)),
-            new LocalDateTimeSerializer(DateTimeFormatter.ofPattern(DATE_TIME_FORMAT)))
-        .deserializers(new LocalDateDeserializer(DateTimeFormatter.ofPattern(DATE_FORMAT)),
-            new LocalDateTimeDeserializer(DateTimeFormatter.ofPattern(DATE_TIME_FORMAT)));
+  @ConditionalOnMissingBean
+  public FeignHttpMessageConverters feignHttpMessageConverters(
+      ObjectProvider<ClientHttpMessageConvertersCustomizer> customizers,
+      ObjectProvider<HttpMessageConverterCustomizer> cloudCustomizers) {
+    return new FeignHttpMessageConverters(customizers, cloudCustomizers);
   }
 
   @Bean
-  public Client feignClient(okhttp3.OkHttpClient client) {
-    return new OkHttpClient(client);
+  public JsonMapperBuilderCustomizer jacksonObjectMapperBuilderCustomizer() {
+    return builder -> {
+      builder.defaultDateFormat(new SimpleDateFormat(DATE_TIME_FORMAT));
+
+      builder.configure(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES, false);
+
+      SimpleModule localDateModule = new SimpleModule();
+      localDateModule.addSerializer(LocalDate.class, new LocalDateSerializer(DateTimeFormatter.ofPattern(DATE_FORMAT)));
+      builder.addModule(localDateModule);
+
+      SimpleModule localDateTimeModule = new SimpleModule();
+      localDateTimeModule.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(DateTimeFormatter.ofPattern(DATE_TIME_FORMAT)));
+      builder.addModule(localDateTimeModule);
+
+      SimpleModule localDateDeserializeModule = new SimpleModule();
+      localDateDeserializeModule.addDeserializer(LocalDate.class, new LocalDateDeserializer(DateTimeFormatter.ofPattern(DATE_FORMAT)));
+      builder.addModule(localDateDeserializeModule);
+
+      SimpleModule localDateTimeDeserializeModule = new SimpleModule();
+      localDateTimeDeserializeModule.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(DateTimeFormatter.ofPattern(DATE_TIME_DESERIALIZE_FORMAT)));
+      builder.addModule(localDateTimeDeserializeModule);
+    };
   }
 
   @Bean
-  public StorageServiceFactory storageServiceFactory(ObjectMapper objectMapper) {
-    return new StorageServiceFactory(objectMapper);
+  public TaskScheduler taskScheduler() {
+    ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+    scheduler.setPoolSize(10);
+    scheduler.setThreadNamePrefix("task-scheduler-");
+    scheduler.initialize();
+    return scheduler;
   }
 }

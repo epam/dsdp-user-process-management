@@ -34,9 +34,9 @@ Contract.make {
     status INTERNAL_SERVER_ERROR()
     body(
         traceId: 'traceId',
-        code: 'code500',
-        message: '500 message',
-        messageKey: '500 messageKey',
+        code: 'RUNTIME_ERROR',
+        message: 'Internal Server Error',
+        messageKey: '500',
         messageParameters: null
     )
   }

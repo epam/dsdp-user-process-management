@@ -16,8 +16,8 @@
 
 package com.epam.digital.data.platform.bpmgateway.controller;
 
-import com.epam.digital.data.platform.bpmgateway.bphistory.annotation.AuditableController;
-import com.epam.digital.data.platform.bpmgateway.bphistory.annotation.HttpSecurityContext;
+import com.epam.digital.data.platform.bpmgateway.audit.annotation.AuditableController;
+import com.epam.digital.data.platform.bpmgateway.audit.model.AuditAction;
 import com.epam.digital.data.platform.bpmgateway.bphistory.mapper.HistoryTaskMapper;
 import com.epam.digital.data.platform.bpmgateway.bphistory.model.response.DetailedErrorResponse;
 import com.epam.digital.data.platform.bpmgateway.bphistory.model.response.HistoryTaskResponse;
@@ -25,7 +25,6 @@ import com.epam.digital.data.platform.bpmgateway.bphistory.model.response.Runtim
 import com.epam.digital.data.platform.bpmgateway.bphistory.service.HistoryTaskService;
 import com.epam.digital.data.platform.bpmgateway.bphistory.service.JwtInfoProvider;
 import com.epam.digital.data.platform.bpmgateway.bphistory.util.RequestParamHelper;
-import com.epam.digital.data.platform.model.core.dto.SecurityContext;
 import com.epam.digital.data.platform.starter.security.annotation.PreAuthorizeAnySystemRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -38,6 +37,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,6 +45,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @Tag(description = "Business process task history management Rest API", name = "task-history-service-api")
 @RestController
 @RequestMapping("/api/history/tasks")
@@ -136,19 +137,19 @@ public class TaskHistoryController {
           ),
       }
   )
-  @AuditableController
+  @AuditableController(action = AuditAction.READ_TASK_HISTORY_INSTANCES)
   @GetMapping
   public ResponseEntity<List<HistoryTaskResponse>> getTasks(
       @RequestParam(defaultValue = "10") int limit,
       @RequestParam(defaultValue = "0") int offset,
-      @RequestParam(defaultValue = "desc(endTime)") String sort,
-      @HttpSecurityContext SecurityContext securityContext) {
+      @RequestParam(defaultValue = "desc(endTime)") String sort) {
     var page = requestParamHelper.getPageRequest(limit, offset, sort);
-    var jwtClaims = jwtInfoProvider.getUserClaims(securityContext.getAccessToken());
+    var jwtClaims = jwtInfoProvider.getCurrentUserClaims();
 
     var responseBody = taskMapper.toResponseList(
         taskService.getHistoryTasks(jwtClaims.getPreferredUsername(), page));
 
+    log.info("Retrieved {} history tasks", responseBody.size());
     return ResponseEntity.ok(responseBody);
   }
 }

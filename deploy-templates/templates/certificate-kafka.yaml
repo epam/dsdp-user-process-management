@@ -1,0 +1,21 @@
+{{- if .Values.certificate.kafka.enabled }}
+{{- $suffix := printf "-kafka.%s.%s" .Release.Namespace .Values.clusterName }}
+{{- $releaseNameMaxLength := int (sub 64 (len $suffix)) }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "user-process-management.name" . }}-kafka
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "user-process-management.labels" . | nindent 4 }}
+spec:
+  secretName: {{ include "user-process-management.certificate.kafkaSecretName" . }}
+  privateKey:
+    encoding: PKCS8
+  commonName: {{ printf "%s%s" (trimAll "-" (trunc $releaseNameMaxLength .Release.Name)) $suffix }}
+  usages:
+    - client auth
+  issuerRef:
+    name: {{ .Values.certificate.issuerName }}
+    kind: ClusterIssuer
+{{- end }}

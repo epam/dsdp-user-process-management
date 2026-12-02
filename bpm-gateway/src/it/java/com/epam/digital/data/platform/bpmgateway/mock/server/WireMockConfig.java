@@ -20,7 +20,6 @@ import com.epam.digital.data.platform.bpmgateway.util.WireMockUtil;
 import com.epam.digital.data.platform.integration.idm.service.IdmService;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import java.net.MalformedURLException;
-import okhttp3.OkHttpClient;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,13 +32,6 @@ public class WireMockConfig {
   @Qualifier("bpms")
   @Bean(destroyMethod = "stop")
   public WireMockServer bpmsWireMock(@Value("${bpms.url}") String urlStr)
-      throws MalformedURLException {
-    return WireMockUtil.createAndStartMockServerForUrl(urlStr);
-  }
-
-  @Qualifier("dso")
-  @Bean(destroyMethod = "stop")
-  public WireMockServer restDsoClientWireMock(@Value("${dso.url}") String urlStr)
       throws MalformedURLException {
     return WireMockUtil.createAndStartMockServerForUrl(urlStr);
   }
@@ -73,13 +65,15 @@ public class WireMockConfig {
     return WireMockUtil.createAndStartMockServerForUrl(baseUrl);
   }
 
-  @Bean
-  public IdmService idmService() {
-    return Mockito.mock(IdmService.class);
+  @Qualifier("bp-settings")
+  @Bean(destroyMethod = "stop")
+  public WireMockServer bpSettingsWireMock(@Value("${bp-settings-service.url}") String urlStr)
+      throws MalformedURLException {
+    return WireMockUtil.createAndStartMockServerForUrl(urlStr);
   }
 
   @Bean
-  public OkHttpClient okHttpClient() {
-    return new OkHttpClient();
+  public IdmService idmService() {
+    return Mockito.mock(IdmService.class);
   }
 }

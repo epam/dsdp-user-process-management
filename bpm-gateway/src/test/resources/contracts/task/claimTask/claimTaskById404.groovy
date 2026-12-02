@@ -34,7 +34,7 @@ Contract.make {
     status NOT_FOUND()
     body(
         traceId: 'traceId',
-        code: 'code404',
+        code: 'NOT_FOUND',
         message: '404 message',
         messageKey: 'user-task.not-exists-or-completed',
         messageParameters: null

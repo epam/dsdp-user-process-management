@@ -16,27 +16,43 @@
 
 package com.epam.digital.data.platform.bpmgateway.config;
 
-import com.epam.digital.data.platform.bpmgateway.bphistory.config.SecurityContextResolver;
-import java.util.List;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
+import org.springframework.web.filter.UrlHandlerFilter;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.util.List;
+
+import lombok.RequiredArgsConstructor;
+
 @Configuration
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RequiredArgsConstructor
 public class WebConfig implements WebMvcConfigurer {
   private final HandlerInterceptor livenessProbeStateInterceptor;
 
+  private final ObjectProvider<PageableHandlerMethodArgumentResolver> pageableResolver;
+
   @Override
   public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
-    resolvers.add(new SecurityContextResolver());
+    resolvers.add(new DelegationPageableResolver(pageableResolver.getObject()));
   }
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
     registry.addInterceptor(livenessProbeStateInterceptor);
+  }
+
+  // matchOptionalTrailingSeparator was removed from PathPatternParser in Spring Framework 7.
+  @Bean
+  public UrlHandlerFilter trailingSlashHandlerFilter() {
+    return UrlHandlerFilter.trailingSlashHandler("/**").wrapRequest().build();
   }
 }

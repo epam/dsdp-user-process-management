@@ -16,17 +16,6 @@
 
 package com.epam.digital.data.platform.bpmgateway.service;
 
-import com.epam.digital.data.platform.bpms.client.exception.TaskNotFoundException;
-import com.epam.digital.data.platform.dso.api.dto.Subject;
-import com.epam.digital.data.platform.integration.formprovider.dto.FormDataValidationDto;
-import com.epam.digital.data.platform.starter.errorhandling.exception.ValidationException;
-import com.epam.digital.data.platform.starter.security.dto.JwtClaimsDto;
-import com.epam.digital.data.platform.starter.security.jwt.TokenParser;
-import com.epam.digital.data.platform.starter.validation.service.FormValidationService;
-import com.epam.digital.data.platform.storage.form.dto.FormDataDto;
-import com.epam.digital.data.platform.storage.form.exception.FormDataRepositoryCommunicationException;
-import com.epam.digital.data.platform.storage.form.model.ApplicationStepInfo;
-import com.epam.digital.data.platform.storage.form.service.ApplicationContextService;
 import com.epam.digital.data.platform.bpmgateway.exception.UserTaskAlreadyAssignedException;
 import com.epam.digital.data.platform.bpmgateway.exception.UserTaskAuthorizationException;
 import com.epam.digital.data.platform.bpmgateway.exception.UserTaskNotExistsException;
@@ -41,24 +30,34 @@ import com.epam.digital.data.platform.bpmgateway.model.response.UserTaskWithData
 import com.epam.digital.data.platform.bpmgateway.remote.DigitalSignatureRemoteService;
 import com.epam.digital.data.platform.bpmgateway.remote.UserTaskRemoteService;
 import com.epam.digital.data.platform.bpmgateway.util.UserLanguageUtil;
-
+import com.epam.digital.data.platform.bpms.client.exception.TaskNotFoundException;
+import com.epam.digital.data.platform.dso.api.dto.Subject;
+import com.epam.digital.data.platform.integration.formprovider.dto.FormDataValidationDto;
+import com.epam.digital.data.platform.model.ApplicationStepInfo;
+import com.epam.digital.data.platform.starter.errorhandling.exception.ValidationException;
+import com.epam.digital.data.platform.starter.security.dto.JwtClaimsDto;
+import com.epam.digital.data.platform.starter.security.jwt.TokenParser;
+import com.epam.digital.data.platform.starter.validation.service.FormValidationService;
+import com.epam.digital.data.platform.storage.form.dto.FormDataDto;
+import com.epam.digital.data.platform.storage.form.exception.FormDataRepositoryCommunicationException;
+import com.epam.digital.data.platform.storage.context.service.ApplicationContextService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.lang.NonNull;
-import org.springframework.lang.Nullable;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Service;
+import java.util.function.BiConsumer;
 
 /**
- * Represents a service that contains methods for working with a user tasks.
+ * Represents a service that contains methods for working with user tasks.
  * <p>
  * Implements such business functions:
  * <li>{@link UserTaskManagementService#getTasks(String, Pageable, Authentication) get tasks for
@@ -91,7 +90,7 @@ public class UserTaskManagementService {
   private final TokenParser tokenParser;
 
   /**
-   * Getting list of user task entities of particular process instance (if process instance isn't
+   * Getting a list of user task entities of particular process instance (if process instance isn't
    * present then gets all user tasks)
    *
    * @param processInstanceId process instance identifier (nullable)
@@ -180,37 +179,39 @@ public class UserTaskManagementService {
   }
 
   /**
-   * Getting user task entity by id with form data pre-population if task's assigned to current
+   * Getting user task entity by id with form data pre-population if a task's assigned to the current
    * user
    *
    * @param taskId         task identifier
    * @param authentication authentication object of current authenticated user
    * @return the user task entity with form data pre-population
-   * @throws UserTaskNotExistsException     if user task wasn't found
-   * @throws UserTaskAuthorizationException if task is assigned to other user
+   * @throws UserTaskNotExistsException     if a user task wasn't found
+   * @throws UserTaskAuthorizationException if a task is assigned to another user
    */
   @NonNull
   public UserTaskWithDataResponse getTaskById(@NonNull String taskId,
                                               @NonNull Authentication authentication) {
-    log.info("Getting unfinished user task by id {}", taskId);
-
-    var userTaskDto = getUserTaskOrThrowTaskNotExistsException(taskId);
-    log.trace("Task was found in bpms {}", userTaskDto);
-
-    throwExceptionIfUserTaskIsNotAssignedToCurrentUser(userTaskDto, authentication.getName());
-
-    var taskDefinitionKey = userTaskDto.getTaskDefinitionKey();
-    var processInstanceId = userTaskDto.getProcessInstanceId();
-    var data = getFormData(taskDefinitionKey, processInstanceId);
-    log.trace("Form data pre-population is found");
-
-    userTaskDto.setData(data.map(d -> d.form().getData()).orElse(EMPTY_FORM_DATA));
-    log.info("Unfinished user task by id {} is found", taskId);
-    return userTaskDto;
+    return getTaskById(taskId, authentication.getName());
   }
 
   /**
-   * Completing user task by id with no signature verification
+   * Getting user task entity by id with form data pre-population if a task's assigned to the current
+   * user
+   *
+   * @param taskId       task identifier
+   * @param userMetadata metadata of the current authenticated user
+   * @return the user task entity with form data pre-population
+   * @throws UserTaskNotExistsException     if a user task wasn't found
+   * @throws UserTaskAuthorizationException if a task is assigned to another user
+   */
+  @NonNull
+  public UserTaskWithDataResponse getTaskById(@NonNull String taskId,
+                                              @NonNull UserMetadata userMetadata) {
+    return getTaskById(taskId, userMetadata.getUserName());
+  }
+
+  /**
+   * Completing a user task by id with no signature verification
    *
    * @param taskId       task identifier
    * @param formData     data to save to the ceph
@@ -339,7 +340,7 @@ public class UserTaskManagementService {
     validateFormData(taskDto, formData);
     log.trace("Form data has passed the validation");
 
-    signatureVerifier.verify(taskDto.getSignatureValidationPack(), formData);
+    signatureVerifier.accept(taskDto.getSignatureValidationPack(), formData);
     log.trace("Form data has passed the signature verification if there was any");
 
     JwtClaimsDto jwtClaimsDto = tokenParser.parseClaims(userMetadata.getAccessToken());
@@ -354,7 +355,7 @@ public class UserTaskManagementService {
     var step = new ApplicationStepInfo(
         taskDto.getId(),
         ApplicationStepInfo.StepType.FORM_SUBMISSION,
-        ApplicationStepInfo.Status.SUCCESS,
+        ApplicationStepInfo.Status.PENDING,
         form,
         null
     );
@@ -417,14 +418,15 @@ public class UserTaskManagementService {
             .processInstanceId(taskDto.getProcessInstanceId())
             .build();
     var validationResult =
-        formValidationService.validateForm(taskDto.getFormKey(), formValidationDto);
+        formValidationService.validateForm(taskDto.getFormKey(), formValidationDto,
+            taskDto.getRootProcessInstanceId());
     if (!validationResult.isValid()) {
       throw new ValidationException(validationResult.getError());
     }
   }
 
   private Optional<ApplicationStepInfo> getFormData(String taskDefinitionKey,
-                                            String processInstanceId) {
+                                                    String processInstanceId) {
     try {
       return applicationContextService.steps().get(processInstanceId, taskDefinitionKey);
     } catch (FormDataRepositoryCommunicationException ex) {
@@ -438,12 +440,29 @@ public class UserTaskManagementService {
     return userLanguageUtil.findPreferredLanguage(userMetadata.getPreferredLanguages());
   }
 
+  @NonNull
+  private UserTaskWithDataResponse getTaskById(@NonNull String taskId, @NonNull String userName) {
+    log.info("Getting unfinished user task by id {}", taskId);
+
+    var userTaskDto = getUserTaskOrThrowTaskNotExistsException(taskId);
+    log.trace("Task was found in bpms {}", userTaskDto);
+
+    throwExceptionIfUserTaskIsNotAssignedToCurrentUser(userTaskDto, userName);
+
+    var taskDefinitionKey = userTaskDto.getTaskDefinitionKey();
+    var processInstanceId = userTaskDto.getProcessInstanceId();
+    var data = getFormData(taskDefinitionKey, processInstanceId);
+    log.trace("Form data pre-population is found");
+
+    userTaskDto.setData(data.map(d -> d.form().getData()).orElse(EMPTY_FORM_DATA));
+    log.info("Unfinished user task by id {} is found", taskId);
+    return userTaskDto;
+  }
+
   @FunctionalInterface
-  private interface SignatureVerifier {
+  private interface SignatureVerifier extends BiConsumer<Set<Subject>, FormDataDto> {
 
     SignatureVerifier NO_SIGNATURE_VERIFICATION = (subjects, formData) -> {
     };
-
-    void verify(Set<Subject> allowedSubjects, FormDataDto formData);
   }
 }

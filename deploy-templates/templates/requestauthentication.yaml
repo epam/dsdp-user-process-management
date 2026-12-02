@@ -15,3 +15,10 @@ spec:
         - name: X-Access-Token
       issuer: {{ include "issuer.mygov-biz" . }}
       jwksUri: {{ include "jwksUri.mygov-biz" . }}
+    {{- if .Values.global.drdp.enabled }}
+    - forwardOriginalToken: true
+      fromHeaders:
+        - name: X-Access-Token
+      issuer: {{ include "issuer.officer-portal" . }}
+      jwksUri: {{ include "jwksUri.officer-portal" . }}
+    {{- end }}

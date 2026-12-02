@@ -24,7 +24,7 @@ import com.epam.digital.data.platform.bpmgateway.remote.SignatureFileValidationR
 import com.epam.digital.data.platform.dso.api.dto.ErrorDto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.lang.NonNull;
+import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -47,8 +47,6 @@ public class SignatureFileValidationRemoteServiceImpl
 
     if (!response.isValid()) {
       var error = response.getError();
-      log.error("Signature file validation failed. Code: {}, Message: {}",
-          error.getCode(), error.getMessage());
 
       var errorDto = new ErrorDto();
       errorDto.setCode(error.getCode());

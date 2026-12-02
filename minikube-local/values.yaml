@@ -17,7 +17,7 @@ config:
         enabled: false
   audit:
     kafka:
-      schemaRegistryUrl: http://kafka-schema-registry.kafka:8081
+      schemaRegistryUrl: https://kafka-schema-registry.kafka:8081
 
 configMaps:
   bpGrouping:
@@ -40,6 +40,7 @@ kafka:
   ssl:
     enabled: false
   secretName: kafka-secret-stub # Created after bpms installing
+  schemaRegistrySecretName: kafka-secret-stub
 
 keycloak:
   certificatesEndpoint: /protocol/openid-connect/certs

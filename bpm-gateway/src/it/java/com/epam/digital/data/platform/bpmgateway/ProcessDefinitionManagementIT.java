@@ -26,14 +26,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.epam.digital.data.platform.bpms.api.dto.DdmProcessDefinitionDto;
-import com.epam.digital.data.platform.starter.errorhandling.dto.ValidationErrorDto;
+import com.epam.digital.data.platform.bpmgateway.model.StubRequest;
 import com.epam.digital.data.platform.bpmgateway.model.response.GroupedProcessDefinitionResponse;
 import com.epam.digital.data.platform.bpmgateway.model.response.StartProcessInstanceResponse;
-import com.epam.digital.data.platform.bpmgateway.model.StubRequest;
+import com.epam.digital.data.platform.bpms.api.dto.CountResultDto;
+import com.epam.digital.data.platform.bpms.api.dto.DdmProcessDefinitionDto;
+import com.epam.digital.data.platform.starter.errorhandling.dto.ValidationErrorDto;
 import java.util.List;
 import java.util.Map;
-import org.camunda.bpm.engine.rest.dto.CountResultDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -98,6 +98,36 @@ class ProcessDefinitionManagementIT extends BaseIT {
         .build());
 
     var request = get("/user-process-management/api/process-definition?active=false")
+        .accept(MediaType.APPLICATION_JSON_VALUE);
+    var result = performForObjectAsOfficer(request, DdmProcessDefinitionDto[].class);
+
+    assertThat(result).isNotNull().hasSize(2);
+    assertThat(result[0])
+        .hasFieldOrPropertyWithValue("id", "id1")
+        .hasFieldOrPropertyWithValue("name", "name1")
+        .hasFieldOrPropertyWithValue("formKey", "testFormKey");
+    assertThat(result[1])
+        .hasFieldOrPropertyWithValue("id", "id2")
+        .hasFieldOrPropertyWithValue("name", "name2")
+        .hasFieldOrPropertyWithValue("formKey", null);
+  }
+
+  @Test
+  void getProcessDefinitionsWithTrailingSlash() {
+    mockBpmsRequest(StubRequest.builder()
+        .method(HttpMethod.POST)
+        .path(urlPathEqualTo("/api/extended/process-definition"))
+        .requestBody(equalToJson("{\"active\":false,\"latestVersion\":true,"
+            + "\"suspended\":false,\"sortBy\":\"name\",\"sortOrder\":\"asc\","
+            + "\"processDefinitionId\":null,\"processDefinitionIdIn\":null}"))
+        .status(200)
+        .responseBody(
+            "[ { \"id\": \"id1\", \"name\":\"name1\", \"formKey\":\"testFormKey\" }, "
+                + "{ \"id\": \"id2\", \"name\":\"name2\" }] ")
+        .responseHeaders(Map.of("Content-Type", List.of("application/json")))
+        .build());
+
+    var request = get("/user-process-management/api/process-definition/?active=false")
         .accept(MediaType.APPLICATION_JSON_VALUE);
     var result = performForObjectAsOfficer(request, DdmProcessDefinitionDto[].class);
 

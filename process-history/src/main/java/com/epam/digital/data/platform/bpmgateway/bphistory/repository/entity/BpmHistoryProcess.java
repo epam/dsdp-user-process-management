@@ -22,7 +22,6 @@ import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import lombok.Data;
-import org.hibernate.annotations.Subselect;
 
 @Data
 @Entity

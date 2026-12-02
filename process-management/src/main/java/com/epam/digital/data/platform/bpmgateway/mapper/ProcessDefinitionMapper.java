@@ -16,13 +16,13 @@
 
 package com.epam.digital.data.platform.bpmgateway.mapper;
 
-import com.epam.digital.data.platform.bpms.api.dto.DdmProcessDefinitionDto;
 import com.epam.digital.data.platform.bpmgateway.model.response.CountResponse;
 import com.epam.digital.data.platform.bpmgateway.model.response.ProcessDefinitionResponse;
 import com.epam.digital.data.platform.bpmgateway.model.response.StartProcessInstanceResponse;
+import com.epam.digital.data.platform.bpms.api.dto.CountResultDto;
+import com.epam.digital.data.platform.bpms.api.dto.DdmProcessDefinitionDto;
+import com.epam.digital.data.platform.bpms.api.dto.ProcessInstanceDto;
 import java.util.List;
-import org.camunda.bpm.engine.rest.dto.CountResultDto;
-import org.camunda.bpm.engine.rest.dto.runtime.ProcessInstanceDto;
 import org.mapstruct.IterableMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;

@@ -13,7 +13,7 @@ data:
       },
       "response": {
         "status": 200,
-        "body": "{\"isValid\":\"true\"}",
+        "body": "{\"data\":{},\"documentReferences\":[]}",
         "headers": {
           "Content-Type": "application/json"
         }
@@ -42,7 +42,7 @@ spec:
         app: form-submission-validation-mock
     spec:
       containers:
-        - image: holomekc/wiremock-gui:latest
+        - image: holomekc/wiremock-gui:3.13.98
           name: form-submission-validation-service
           ports:
             - containerPort: 8080

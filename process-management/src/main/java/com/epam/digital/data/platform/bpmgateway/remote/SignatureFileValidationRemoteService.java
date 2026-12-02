@@ -17,7 +17,7 @@
 package com.epam.digital.data.platform.bpmgateway.remote;
 
 import com.epam.digital.data.platform.bpmgateway.exception.SignatureValidationException;
-import org.springframework.lang.NonNull;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Service for validating signature files uploaded by users.

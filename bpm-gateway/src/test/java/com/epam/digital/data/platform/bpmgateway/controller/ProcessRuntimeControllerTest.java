@@ -42,7 +42,7 @@ class ProcessRuntimeControllerTest extends BaseHistoryControllerTest {
     var response = List.of(process);
 
     when(processService.getUncompletedHistoryProcesses(any(), any())).thenReturn(response);
-    when(jwtInfoProvider.getUserClaims(null)).thenReturn(new JwtClaimsDto());
+    when(jwtInfoProvider.getCurrentUserClaims()).thenReturn(new JwtClaimsDto());
 
     mockMvc
         .perform(get(BASE_URL + "/process-instances"))

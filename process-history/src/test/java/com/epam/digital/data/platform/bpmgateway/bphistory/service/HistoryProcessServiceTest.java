@@ -17,16 +17,20 @@
 package com.epam.digital.data.platform.bpmgateway.bphistory.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.epam.digital.data.platform.bphistory.model.HistoryProcess;
+import com.epam.digital.data.platform.bpmgateway.bphistory.exception.ApplicationNotFoundException;
 import com.epam.digital.data.platform.bpmgateway.bphistory.mapper.HistoryProcessMapper;
 import com.epam.digital.data.platform.bpmgateway.bphistory.model.ProcessInstanceStatus;
 import com.epam.digital.data.platform.bpmgateway.bphistory.repository.ReadOnlyHistoryProcessRepository;
 import com.epam.digital.data.platform.bpmgateway.bphistory.repository.entity.ReadOnlyBpmHistoryProcess;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
@@ -40,8 +44,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 
+import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
+
 @ExtendWith(MockitoExtension.class)
 public class HistoryProcessServiceTest {
+
+  private static final String PROCESS_INSTANCE_ID = "Test Process Instance Id";
+  private static final String USER_ID = "1c3a24ec-22fd-5ae9-9686-bd976cf98de0";
 
   @Mock
   private ReadOnlyHistoryProcessRepository readOnlyRepo;
@@ -60,11 +69,12 @@ public class HistoryProcessServiceTest {
 
     var expectedStates = Set.of(
         ProcessInstanceStatus.COMPLETED.name(),
-        ProcessInstanceStatus.EXTERNALLY_TERMINATED.name()
+        ProcessInstanceStatus.EXTERNALLY_TERMINATED.name(),
+        ProcessInstanceStatus.INTERNALLY_TERMINATED.name()
     );
 
     var process = new ReadOnlyBpmHistoryProcess();
-    process.setProcessInstanceId("Test Process Instance Id");
+    process.setProcessInstanceId(PROCESS_INSTANCE_ID);
 
     var dtos = List.of(process);
 
@@ -81,7 +91,7 @@ public class HistoryProcessServiceTest {
     assertThat(result).hasSize(1)
         .element(0)
         .extracting(HistoryProcess::getProcessInstanceId)
-        .isEqualTo("Test Process Instance Id");
+        .isEqualTo(PROCESS_INSTANCE_ID);
   }
 
   @Test
@@ -97,7 +107,7 @@ public class HistoryProcessServiceTest {
     );
 
     var process = new ReadOnlyBpmHistoryProcess();
-    process.setProcessInstanceId("Test Process Instance Id");
+    process.setProcessInstanceId(PROCESS_INSTANCE_ID);
 
     var dtos = List.of(process);
 
@@ -112,26 +122,60 @@ public class HistoryProcessServiceTest {
     assertThat(result).hasSize(1)
         .element(0)
         .extracting(HistoryProcess::getProcessInstanceId)
-        .isEqualTo("Test Process Instance Id");
+        .isEqualTo(PROCESS_INSTANCE_ID);
   }
 
   @Test
-  @DisplayName("Test for getHistoryProcessById")
-  void getHistoryProcessById() {
+  @DisplayName("Scoped by-id lookup returns the application when the caller is its initiator")
+  void getProcessByIdAndStartUserIdOrThrow_initiatorMatches_returnsProcess() {
     var process = new ReadOnlyBpmHistoryProcess();
-    process.setProcessInstanceId("Test Process Instance Id");
+    process.setProcessInstanceId(PROCESS_INSTANCE_ID);
 
-    var dtos = List.of(process);
+    doReturn(Optional.of(process)).when(readOnlyRepo)
+      .findFirstByProcessInstanceIdAndStartUserId(PROCESS_INSTANCE_ID, USER_ID);
 
-    doReturn(dtos).when(readOnlyRepo)
-        .findAllByProcessInstanceIdIn(Set.of("Test Process Instance Id"));
+    var result = service.getProcessByIdAndStartUserId(PROCESS_INSTANCE_ID, USER_ID);
 
-    var result = service.getHistoryProcessById("Test Process Instance Id");
+    verify(readOnlyRepo).findFirstByProcessInstanceIdAndStartUserId(PROCESS_INSTANCE_ID, USER_ID);
+    assertThat(result.getProcessInstanceId()).isEqualTo(PROCESS_INSTANCE_ID);
+  }
 
-    verify(readOnlyRepo).findAllByProcessInstanceIdIn(Set.of("Test Process Instance Id"));
-    assertThat(result)
-        .extracting(HistoryProcess::getProcessInstanceId)
-        .isEqualTo("Test Process Instance Id");
+  @Test
+  @DisplayName("Scoped by-id lookup throws for a non-initiator (A2: no unscoped fallback)")
+  void getProcessByIdAndStartUserId_foreignInitiator_throws() {
+    var anotherUser = "another-user";
+
+    doReturn(Optional.empty()).when(readOnlyRepo)
+      .findFirstByProcessInstanceIdAndStartUserId(PROCESS_INSTANCE_ID, anotherUser);
+
+    assertThatThrownBy(() -> service.getProcessByIdAndStartUserId(PROCESS_INSTANCE_ID, anotherUser))
+      .isInstanceOf(ApplicationNotFoundException.class);
+
+    verify(readOnlyRepo, never()).findAllByProcessInstanceIdIn(any());
+  }
+
+  @Test
+  @DisplayName("Ownership verification passes when the caller is the initiator")
+  void verifyProcessOwnership_initiatorMatches_doesNotThrow() {
+    doReturn(true).when(readOnlyRepo)
+      .existsByProcessInstanceIdAndStartUserId(PROCESS_INSTANCE_ID, USER_ID);
+
+    service.verifyProcessOwnership(PROCESS_INSTANCE_ID, USER_ID);
+
+    verify(readOnlyRepo).existsByProcessInstanceIdAndStartUserId(PROCESS_INSTANCE_ID, USER_ID);
+    verify(readOnlyRepo, never()).findFirstByProcessInstanceIdAndStartUserId(any(), any());
+  }
+
+  @Test
+  @DisplayName("Ownership verification throws for a non-initiator")
+  void verifyProcessOwnership_foreignInitiator_throws() {
+    var anotherUser = "another-user";
+
+    doReturn(false).when(readOnlyRepo)
+      .existsByProcessInstanceIdAndStartUserId(PROCESS_INSTANCE_ID, anotherUser);
+
+    assertThatThrownBy(() -> service.verifyProcessOwnership(PROCESS_INSTANCE_ID, anotherUser))
+      .isInstanceOf(ApplicationNotFoundException.class);
   }
 
   @Test

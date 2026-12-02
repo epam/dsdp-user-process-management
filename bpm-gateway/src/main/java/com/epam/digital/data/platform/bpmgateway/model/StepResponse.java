@@ -16,7 +16,7 @@
 
 package com.epam.digital.data.platform.bpmgateway.model;
 
-import com.epam.digital.data.platform.storage.form.model.ApplicationStepInfo;
+import com.epam.digital.data.platform.model.ApplicationStepInfo;
 import java.util.Map;
 
 public record StepResponse(

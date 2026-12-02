@@ -16,21 +16,19 @@
 
 package com.epam.digital.data.platform.bpmgateway.controller;
 
-import com.epam.digital.data.platform.bpmgateway.bphistory.service.HistoryProcessService;
 import com.epam.digital.data.platform.bpmgateway.controller.swagger.OpenApiConfig;
-import com.epam.digital.data.platform.bpmgateway.exception.ApplicationNotFoundException;
-import com.epam.digital.data.platform.bpmgateway.exception.UserTaskNotExistsException;
+import com.epam.digital.data.platform.bpmgateway.bphistory.service.HistoryProcessService;
 import com.epam.digital.data.platform.bpmgateway.mapper.DigitalServiceMapper;
 import com.epam.digital.data.platform.bpmgateway.model.ApplicationResponse;
-import com.epam.digital.data.platform.bpmgateway.remote.SignatureFileValidationRemoteService;
 import com.epam.digital.data.platform.bpmgateway.model.StepResponse;
+import com.epam.digital.data.platform.bpmgateway.service.ApplicationStepService;
 import com.epam.digital.data.platform.bpmgateway.service.ProcessDefinitionService;
-import com.epam.digital.data.platform.bpmgateway.service.UserTaskManagementService;
 import com.epam.digital.data.platform.starter.security.annotation.PreAuthorizeAnySystemRole;
+import com.epam.digital.data.platform.starter.security.exception.JwtParsingException;
+import com.epam.digital.data.platform.starter.security.jwt.JwtSecurityContextUtils;
 import com.epam.digital.data.platform.storage.form.dto.FormDataDto;
-import com.epam.digital.data.platform.storage.form.model.ApplicationStepInfo;
-import com.epam.digital.data.platform.storage.form.service.ApplicationContextService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -39,8 +37,6 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -51,16 +47,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 
 @RequiredArgsConstructor
 @RestController
@@ -70,17 +59,11 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class DigitalServiceController {
 
+  private final ApplicationStepService applicationStepService;
   private final ProcessDefinitionService processDefinitionService;
   private final HistoryProcessService historyProcessService;
-  private final UserTaskManagementService userTaskManagementService;
+  private final JwtSecurityContextUtils jwtSecurityContextUtils;
   private final DigitalServiceMapper mapper;
-  private final ApplicationContextService applicationContextService;
-  private final SignatureFileValidationRemoteService signatureFileValidationRemoteService;
-
-  @Value("${complete-step-wait-time:0}")
-  private final Long waitTime;
-
-  private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(100);
 
   @PostMapping("/services/{id}/applications")
   @Operation(
@@ -143,17 +126,17 @@ public class DigitalServiceController {
   public ApplicationResponse createApplicationForService(
       @PathVariable String id,
       @RequestBody FormDataDto formDataDto,
-      @RequestHeader HttpHeaders httpHeaders) {
-    log.info("Creating application for service: {}", id);
-
+      @RequestHeader HttpHeaders httpHeaders,
+      @Parameter(hidden = true)
+      @RequestParam(required = false, defaultValue = "false") boolean skipPolling) {
     var userMetadata = mapper.toUserMetadata(httpHeaders);
     var application = processDefinitionService.startProcessInstanceWithForm(id, formDataDto, userMetadata);
-    delay();
-    var steps = getSteps(application.getId());
+    var steps = application.isEnded() || skipPolling
+        ? applicationStepService.getSteps(application.getId())
+        : applicationStepService.pollForPendingSteps(application.getId(), null);
 
     var result = mapper.toApplicationResponse(application, steps.values());
-    log.info("Successfully created application for service: {} with {} steps",
-        id, result.application().steps().size());
+    log.info("Application created: id={}, steps={}", result.application().id(), result.application().steps().size());
     return result;
   }
 
@@ -161,8 +144,21 @@ public class DigitalServiceController {
   @Operation(
       security = @SecurityRequirement(name = OpenApiConfig.ACCESS_TOKEN_SECURITY_SCHEME),
       summary = "Get application",
-      description = "### Endpoint purpose:\n" +
-          "This endpoint allows to get started application info by id.",
+      description = """
+          ### Endpoint purpose:
+          This endpoint allows to get started application info by id.
+          
+          By default, if the application is not yet completed, the endpoint polls until a pending step becomes \
+          available or the polling window expires (configured via `complete-step-max-delay`, defaults to 10 s). \
+          Pass `skipPolling=true` to skip polling and return the current steps snapshot immediately.""",
+      parameters = {
+          @Parameter(
+              name = "skipPolling",
+              description = "When `true`, the endpoint returns the current steps snapshot immediately "
+                  + "without waiting for a pending step to appear. Defaults to `false`.",
+              example = "false"
+          )
+      },
       responses = {
           @ApiResponse(
               description = "Application successfully get",
@@ -190,24 +186,35 @@ public class DigitalServiceController {
               content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
           ),
           @ApiResponse(
+              responseCode = "404",
+              description = "Not Found - application or step not found",
+              content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
+          ),
+          @ApiResponse(
               responseCode = "500",
               description = "Internal server error",
               content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
           )
       }
   )
-  public ApplicationResponse getApplication(@PathVariable String applicationId) {
-    log.info("Get application info: {}", applicationId);
+  public ApplicationResponse getApplication(
+      @PathVariable String applicationId,
+      @Parameter(hidden = true)
+      @RequestParam(required = false, defaultValue = "false") boolean skipPolling) {
+    var userId = jwtSecurityContextUtils.getUserName()
+      .orElseThrow(() -> new JwtParsingException("Keycloak user id not found in JWT"));
 
-    var application = historyProcessService.getHistoryProcessById(applicationId);
-    if (application == null) {
-      throw new ApplicationNotFoundException(applicationId);
-    }
-    var steps = getSteps(applicationId);
+    var application = historyProcessService.getProcessByIdAndStartUserId(applicationId, userId);
+    var status = mapper.toApplicationStatus(application);
+
+    var steps = ApplicationResponse.Application.Status.COMPLETED.equals(status) || skipPolling
+        ? applicationStepService.getSteps(applicationId)
+        : applicationStepService.pollForPendingSteps(applicationId, null);
 
     var result = mapper.toApplicationResponse(application, steps.values());
-    log.info("Successfully get application: {} with {} remaining steps",
-        applicationId, result.application().steps().size());
+    log.info("Application retrieved: id={}, status={}, steps={}",
+      applicationId,
+        result.application().status(), result.application().steps().size());
     return result;
   }
 
@@ -269,35 +276,24 @@ public class DigitalServiceController {
       @PathVariable String stepId,
       @RequestBody FormDataDto formDataDto,
       @RequestHeader HttpHeaders httpHeaders,
-      Authentication authentication) {
-    log.info("Submitting step {} in application {}", stepId, applicationId);
+      Authentication authentication,
+      @Parameter(hidden = true)
+      @RequestParam(required = false, defaultValue = "false") boolean skipPolling) {
+    var userMetadata = mapper.toUserMetadata(authentication, httpHeaders.getAcceptLanguageAsLocales());
+    var userId = jwtSecurityContextUtils.getUserName()
+      .orElseThrow(() -> new JwtParsingException("Keycloak user id not found in JWT"));
+    historyProcessService.verifyProcessOwnership(applicationId, userId);
 
-    validateSignatureFile(applicationId, stepId, formDataDto, authentication);
+    var completedStep = applicationStepService.submitStep(applicationId, stepId, formDataDto, userMetadata);
 
-    var userMetadata = mapper.toUserMetadata(httpHeaders);
-    userTaskManagementService.completeTaskById(stepId, formDataDto, userMetadata);
+    var steps = completedStep.isEnded() || skipPolling
+        ? applicationStepService.getSteps(applicationId)
+        : applicationStepService.pollForPendingSteps(applicationId, completedStep);
 
-    delay();
-
-    var application = historyProcessService.getHistoryProcessById(applicationId);
-    var steps = getSteps(applicationId);
-
-    var result = mapper.toApplicationResponse(application, steps.values());
-    log.info("Successfully submitted step: {} with {} remaining steps",
-        stepId, result.application().steps().size());
+    var result = mapper.toApplicationResponse(completedStep, steps.values());
+    log.info("Step submitted: stepId={}, applicationStatus={}, pendingSteps={}", stepId, result.application().status(),
+        result.application().steps().size());
     return result;
-  }
-
-  private void delay() {
-    var future = scheduler.schedule(() -> {
-    }, waitTime, TimeUnit.MILLISECONDS);
-    try {
-      future.get();
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-    } catch (ExecutionException e) {
-      log.error("Error while application", e);
-    }
   }
 
   @GetMapping("/applications/{applicationId}/steps/{stepId}")
@@ -334,6 +330,11 @@ public class DigitalServiceController {
               content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
           ),
           @ApiResponse(
+              responseCode = "404",
+              description = "Not Found - application or step not found",
+              content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
+          ),
+          @ApiResponse(
               responseCode = "500",
               description = "Internal server error",
               content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE)
@@ -344,92 +345,14 @@ public class DigitalServiceController {
       @PathVariable String applicationId,
       @PathVariable String stepId,
       Authentication authentication) {
+    var userMetadata = mapper.toUserMetadata(authentication, null);
+    var userId = jwtSecurityContextUtils.getUserName()
+      .orElseThrow(() -> new JwtParsingException("Keycloak user id not found in JWT"));
+    historyProcessService.verifyProcessOwnership(applicationId, userId);
 
-    log.info("Getting step info {} in application {}", stepId, applicationId);
-
-    Optional<ApplicationStepInfo> step = applicationContextService.steps().get(applicationId, stepId);
-    var result = step
-        .map(mapper::toStepResponse)
-        .orElseGet(() -> getStepFromUserTask(applicationId, stepId, authentication));
-
-    log.info("Successfully retrieved step info: {}", stepId);
+    var step =applicationStepService.getStepById(applicationId, stepId, userMetadata);
+    var result = mapper.toStepResponse(step);
+    log.info("Step info retrieved: stepId={}, type={}, status={}", stepId, result.type(), result.status());
     return result;
-  }
-
-  private Map<String, Object> getSteps(String applicationId) {
-    return applicationContextService.steps().getAll(applicationId);
-  }
-
-  private StepResponse getStepFromUserTask(String applicationId, String stepId, Authentication authentication) {
-    var task = userTaskManagementService.getTaskById(stepId, authentication);
-
-    if (task == null || task.getTaskDefinitionKey() == null) {
-      throw new UserTaskNotExistsException(stepId, "Step not found");
-    }
-
-    String taskDefinitionKey = task.getTaskDefinitionKey();
-
-    return applicationContextService.steps()
-        .get(applicationId, taskDefinitionKey)
-        .map(step -> mapper.toStepResponse((ApplicationStepInfo) step))
-        .orElseThrow(() -> new UserTaskNotExistsException(taskDefinitionKey, "Step not found"));
-  }
-
-  private void validateSignatureFile(String applicationId, String stepId, FormDataDto formDataDto,
-                                     Authentication authentication) {
-    if (formDataDto.getData() != null && StringUtils.isNotBlank(
-        (String) formDataDto.getData().get("_action_code"))) {
-      return;
-    }
-    if (!isSignatureUploadStep(applicationId, stepId, authentication)) {
-      return;
-    }
-
-    if (log.isDebugEnabled()) {
-      log.debug("Step is signature_upload type, validating signature file");
-    }
-
-    var signatureFileId = extractSignatureFileId(formDataDto);
-    signatureFileValidationRemoteService.validateSignatureFile(signatureFileId);
-  }
-
-  private boolean isSignatureUploadStep(String applicationId, String stepId,
-                                        Authentication authentication) {
-    Optional<ApplicationStepInfo> step =
-        applicationContextService.steps().get(applicationId, stepId);
-    if (step.isPresent()) {
-      return ApplicationStepInfo.StepType.SIGNATURE_UPLOAD.equals(step.get().type());
-    }
-
-    var task = userTaskManagementService.getTaskById(stepId, authentication);
-    return task.isESign();
-  }
-
-  private String extractSignatureFileId(FormDataDto formDataDto) {
-    var data = formDataDto.getData();
-    if (data == null || !data.containsKey("signatureFile")) {
-      log.error("Missing signatureFile in form data");
-      throw new IllegalArgumentException("Missing signatureFile in form data");
-    }
-
-    var signatureFile = data.get("signatureFile");
-    if (!(signatureFile instanceof List)) {
-      log.error("signatureFile must be a list");
-      throw new IllegalArgumentException("signatureFile must be a list");
-    }
-
-    var signatureFiles = (List<Map<String, Object>>) signatureFile;
-    if (signatureFiles.isEmpty()) {
-      log.error("signatureFile list is empty");
-      throw new IllegalArgumentException("signatureFile list is empty");
-    }
-
-    var firstFile = signatureFiles.get(0);
-    if (!firstFile.containsKey("id")) {
-      log.error("Missing id in signatureFile");
-      throw new IllegalArgumentException("Missing id in signatureFile");
-    }
-
-    return (String) firstFile.get("id");
   }
 }

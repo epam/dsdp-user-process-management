@@ -6,20 +6,37 @@ metadata:
   labels:
     {{- include "user-process-management.labels" . | nindent 4 }}
 data:
-  application.yml: |-
-    complete-step-wait-time: 3000 # DODO delete after normal status polling is implemented
-    
+  application.yaml: |-
+    # DODO delete this block after normal status polling is implemented
+    complete-step-initial-delay: 500
+    complete-step-max-delay: {{ .Values.config.completeStepMaxDelay | default 10000 }}
+
+    history-lookup:
+      max-retries: {{ .Values.config.historyLookup.maxRetries | default 0 }}
+      delay: {{ .Values.config.historyLookup.delay | default 200 }}
+
     spring: 
       main:
         allow-bean-definition-overriding: true
+      cloud:
+        openfeign: {{- toYaml .Values.config.spring.cloud.openfeign | nindent 10 }}
     bpms:
       url: {{ .Values.config.bpms.url }}
-    dso:
-      url: {{ .Values.config.dso.url }}
+    digital-signature:
+      provider: {{ .Values.config.digitalSignature.provider }}
     form-submission-validation:
       url: {{ (index .Values.config "form-submission-validation").url }}
+    digital-document-service:
+      url: {{ (index .Values.config "digital-document-service").url }}
     digital-signature-service:
       url: {{ (index .Values.config "digital-signature-service").url }}
+    bp-settings-service:
+      url: {{ (index .Values.config "bp-settings-service").url }}
+    delegation:
+      claim-paths: {{ .Values.config.delegation.claimPaths | default dict | toJson }}
+
+    drdp:
+      enabled: {{ .Values.global.drdp.enabled | default false }}
 
     {{- with .Values.config.server }}
     server:
@@ -31,7 +48,12 @@ data:
       endpoints:
         web:
           exposure:
-            include: '*'
+            include: "*"
+      endpoint:
+        health:
+          show-details: always
+        loggers:
+          access: read-only
       tracing:
         sampling:
           probability: 1.0
@@ -39,14 +61,24 @@ data:
       endpoints:
         web:
           exposure:
-            include: 'health, prometheus, prometheus-text'
+            include: 'health, prometheus'
+      endpoint:
+        health:
+          show-details: when-authorized
+        loggers:
+          access: read-only
       tracing:
         sampling:
           probability: {{ .Values.config.tracing.samplingProbability }}
       {{- end }}
-      otlp:
+      {{- if .Values.jaegerTracing.enabled }}
+      opentelemetry:
+        enabled: true
         tracing:
-          endpoint: {{ .Values.otelExporter.endpoint }}
+          export:
+            otlp:
+              endpoint: {{ .Values.otelExporter.endpoint }}
+      {{- end }}
 
     storage:
       application-context: 
@@ -71,12 +103,12 @@ data:
         current: ${KUBERNETES_NAMESPACE_CURRENT}
 
     global:
-      language: {{ .Values.language }}
+      language: {{ .Values.global.language }}
       supported-languages: '{{ join "," .Values.global.supportedLanguages }}'
 
     data-platform:
       datasource:
-        url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}?ApplicationName={{ include "user-process-management.name" . }}${DB_URL_PROPERTIES}
+        url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}?ApplicationName={{ include "user-process-management.name" . }}${DB_URL_PROPERTIES:}
         username: ${DB_USERNAME}
         password: ${DB_PASSWORD}
       connection-timeout: {{ (index .Values.config "data-platform").datasource.connectionTimeout }}
@@ -98,3 +130,9 @@ data:
           keystore-certificate: ${KAFKA_USER_KEYSTORE_CERTIFICATE}
           keystore-key: ${KAFKA_USER_KEYSTORE_KEY}
           truststore-certificate: ${KAFKA_CLUSTER_TRUSTSTORE}
+
+    springdoc:
+      api-docs:
+        enabled: {{ eq .Values.global.deploymentMode "development" }}
+      swagger-ui:
+        enabled: {{ eq .Values.global.deploymentMode "development" }}

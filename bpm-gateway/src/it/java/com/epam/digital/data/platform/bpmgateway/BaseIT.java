@@ -16,43 +16,19 @@
 
 package com.epam.digital.data.platform.bpmgateway;
 
-import com.epam.digital.data.platform.storage.form.service.SerializationService;
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.containing;
-import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.ok;
-import static com.github.tomakehurst.wiremock.client.WireMock.put;
-import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlMatching;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
-import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 import com.epam.digital.data.platform.bpmgateway.bphistory.repository.HistoryProcessRepository;
 import com.epam.digital.data.platform.bpmgateway.bphistory.repository.HistoryTaskRepository;
 import com.epam.digital.data.platform.bpmgateway.bphistory.repository.entity.BpmHistoryProcess;
 import com.epam.digital.data.platform.bpmgateway.bphistory.repository.entity.BpmHistoryTask;
-import com.epam.digital.data.platform.bpmgateway.bphistory.service.TraceService;
+import com.epam.digital.data.platform.bpmgateway.audit.service.TraceService;
 import com.epam.digital.data.platform.bpmgateway.config.TokenConfig;
 import com.epam.digital.data.platform.bpmgateway.model.StubRequest;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.matching.ContentPattern;
 import com.github.tomakehurst.wiremock.matching.UrlPattern;
 import io.zonky.test.db.AutoConfigureEmbeddedDatabase;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Paths;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.TimeZone;
-import java.util.function.Function;
 import lombok.SneakyThrows;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -61,21 +37,46 @@ import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.core.serializer.support.SerializingConverter;
 import org.springframework.http.HttpMethod;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.json.JsonMapper;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TimeZone;
+import java.util.function.Function;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.ok;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlMatching;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     classes = {BpmGatewayApplication.class})
-@AutoConfigureEmbeddedDatabase(provider = AutoConfigureEmbeddedDatabase.DatabaseProvider.ZONKY)
+@AutoConfigureEmbeddedDatabase(provider = AutoConfigureEmbeddedDatabase.DatabaseProvider.EMBEDDED)
 public abstract class BaseIT {
 
   private static final String REQUEST_ID = "1";
@@ -86,8 +87,8 @@ public abstract class BaseIT {
   @Qualifier("form-provider")
   protected WireMockServer formProviderServer;
   @Autowired
-  @Qualifier("dso")
-  protected WireMockServer dsoServer;
+  @Qualifier("digital-signature")
+  protected WireMockServer digitalSignatureService;
   @Autowired
   @Qualifier("bpms")
   protected WireMockServer bpmServer;
@@ -98,9 +99,12 @@ public abstract class BaseIT {
   @Qualifier("externalContextMockServer")
   protected WireMockServer externalContextMockServer;
   @Autowired
+  @Qualifier("bp-settings")
+  protected WireMockServer bpSettingsServer;
+  @Autowired
   protected MockMvc mockMvc;
   @Autowired
-  protected ObjectMapper objectMapper;
+  protected JsonMapper jsonMapper;
   @Value("${storage.backend.ceph.bucket}")
   private String cephBucketName;
   @Autowired
@@ -108,8 +112,15 @@ public abstract class BaseIT {
   @Autowired
   protected HistoryTaskRepository taskRepository;
 
-  @MockBean
+  @MockitoBean
   protected TraceService traceService;
+
+  // Audit delivery is external to these HTTP/database tests. A real producer waits for
+  // localhost Kafka metadata and prevents the async executor from stopping on shutdown.
+  @MockitoBean(name = "auditReplyTemplate", enforceOverride = true)
+  protected KafkaTemplate<?, ?> auditReplyTemplate;
+
+  private final SerializingConverter serializingConverter = new SerializingConverter();
 
   @BeforeAll
   public static void setUpClass() {
@@ -126,6 +137,8 @@ public abstract class BaseIT {
   public void tearDown() {
     bpmServer.resetAll();
     cephServer.resetAll();
+    externalContextMockServer.resetAll();
+    bpSettingsServer.resetAll();
     processRepository.deleteAll();
     taskRepository.deleteAll();
   }
@@ -172,7 +185,7 @@ public abstract class BaseIT {
       response.withBody(stubRequest.getResponseBody());
     }
 
-    mockServer.addStubMapping(stubFor(mappingBuilder.willReturn(response)));
+    mockServer.stubFor(mappingBuilder.willReturn(response));
   }
 
   private Function<UrlPattern, MappingBuilder> getMappingBuilderMethod(HttpMethod method) {
@@ -222,7 +235,7 @@ public abstract class BaseIT {
         .andReturn()
         .getResponse()
         .getContentAsString(StandardCharsets.UTF_8);
-    return objectMapper.readValue(json, tClass);
+    return jsonMapper.readValue(json, tClass);
   }
 
   @SneakyThrows
@@ -235,6 +248,14 @@ public abstract class BaseIT {
   protected ResultActions performWithTokenCitizenRole(MockHttpServletRequestBuilder request) {
     return mockMvc
         .perform(request.header(tokenConfig.getName(), tokenConfig.getValueWithRoleCitizen()));
+  }
+
+  @SneakyThrows
+  protected ResultActions performWithTokenLegalRepresentativeRole(
+      MockHttpServletRequestBuilder request) {
+    return mockMvc.perform(
+        request.header(tokenConfig.getName(),
+            tokenConfig.getValueWithRoleLegalRepresentative()));
   }
 
   protected void mockPutStartFormCephKey(String body) {
@@ -284,14 +305,12 @@ public abstract class BaseIT {
   }
 
   protected void mockExternalContextGetStep(String key, Object value) {
-    SerializationService serializationService = new SerializationService(new ObjectMapper());
-
     externalContextMockServer.stubFor(
         get(urlPathMatching(String.format("/v1alpha/applications/[^/]+/steps/%s", key)))
             .willReturn(aResponse()
                 .withStatus(200)
                 .withHeader("Content-Type", "application/json")
-                .withBody(serializationService.serialize(value)))
+                .withBody(serializeForExternalContext(value)))
     );
   }
 
@@ -300,6 +319,16 @@ public abstract class BaseIT {
         put(urlPathMatching("/v1alpha/applications/[^/]+/steps/[^/]+"))
             .willReturn(ok())
     );
+  }
+
+  @SneakyThrows
+  private String serializeForExternalContext(Object value) {
+    if (value == null) {
+      return "\"\"";
+    }
+    byte[] bytes = serializingConverter.convert(value);
+    String base64 = Base64.getEncoder().encodeToString(bytes);
+    return jsonMapper.writeValueAsString(base64);
   }
 
   @SneakyThrows
@@ -326,7 +355,7 @@ public abstract class BaseIT {
         .andReturn()
         .getResponse()
         .getContentAsString(StandardCharsets.UTF_8);
-    return objectMapper.readValue(json, tClass);
+    return jsonMapper.readValue(json, tClass);
   }
 
   protected ResultActions performWithTokenWithoutRole(MockHttpServletRequestBuilder request) {
@@ -367,7 +396,7 @@ public abstract class BaseIT {
 
   protected void mockDigitalSignature(String path, ContentPattern<String> requestBody, int status,
       String responseBody) {
-    mockRequest(dsoServer, StubRequest.builder()
+    mockRequest(digitalSignatureService, StubRequest.builder()
         .method(HttpMethod.POST)
         .requestBody(requestBody)
         .path(urlPathEqualTo(path))

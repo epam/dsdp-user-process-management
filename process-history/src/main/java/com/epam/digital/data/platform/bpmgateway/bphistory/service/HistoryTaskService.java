@@ -41,14 +41,14 @@ public class HistoryTaskService {
   private final HistoryTaskMapper mapper;
 
   public List<BpmHistoryTaskDto> getHistoryTasks(String assignee, Pageable pageable) {
-   log.info("Selecting user finished tasks");
+   log.debug("Selecting user finished tasks");
     var bpmHistoryTasks = repository.findAllByAssigneeAndEndTimeIsNotNull(assignee, pageable);
     log.trace("Found {} tasks", bpmHistoryTasks.size());
 
     var businessKeys = getProcessInstanceBusinessKeys(bpmHistoryTasks);
     log.trace("Found {} process instance business keys", businessKeys.size());
 
-    log.info("Found {} finished tasks for user", bpmHistoryTasks.size());
+    log.debug("Found {} finished tasks for user", bpmHistoryTasks.size());
     return mapper.toDtoList(bpmHistoryTasks, businessKeys);
   }
 

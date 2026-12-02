@@ -31,4 +31,5 @@ public class TokenConfig {
   private String valueWithRoleOfficer;
   private String valueWithRoleCitizen;
   private String valueWithoutRole;
+  private String valueWithRoleLegalRepresentative;
 }

@@ -23,8 +23,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.epam.digital.data.platform.bpmgateway.BaseIT;
-import com.epam.digital.data.platform.bpmgateway.TestUtils;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 
